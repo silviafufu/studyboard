@@ -941,10 +941,12 @@ function fetchExistingPhoto(photo){
 /* ===== 照片防呆：同張照片不可完成打卡 =====
    以檔案內容 SHA-256 比對（改檔名也抓得到）；不支援時退回檔名+大小+修改時間。
    同次上傳重複：標示重複、送出時擋下，必須移除重複那張才能打卡。
-   歷史比對（同成員、跨週、跨看板）：送出前下載該成員所有既有紀錄的
-   照片縮圖計算感知雜湊（dHash）與新照片比對，舊紀錄沒有 note 雜湊標記
-   也能抓到同一張；新打卡同時把 SHA-256 與 dHash 存進 note 標記，
-   之後可先用標記比對、少下載縮圖。 */
+   歷史比對（同成員、跨週、跨看板）：只比對既有紀錄 note 標記裡存的
+   感知雜湊（dHash），不下載舊照片——iPhone 跨站 fetch Drive 縮圖會被
+   CORP/CORS 擋下，下載比對在 iOS 必失敗。既有舊紀錄的 dHash 已預先
+   算好寫回標記；新打卡送出時把 SHA-256 與 dHash 存進 note 標記，
+   之後都只比對標記。若仍有無標記的舊照片，擋下送出並清楚提示，
+   不誤報網路問題、也不默默放行重複。 */
 function photoFileKey(file){
   var fallback = "meta:" + (file.name || "") + "|" + (file.size || 0) + "|" + (file.lastModified || 0);
   if(!(window.crypto && crypto.subtle && file.arrayBuffer)) return Promise.resolve(fallback);
@@ -983,7 +985,6 @@ function memberPhotoKeys(member, excludeId){
    同一張照片經壓縮/縮圖後距離通常 0-1，不同頁照片距離大很多（實測 >=14），
    門檻取 <=6 視為同一張。 */
 var DHASH_DUP_MAX = 6;
-var photoHashCache = {};
 function dHashFromImage(img){
   try{
     /* 先縮到 180 寬再縮 9x8，減少原圖直縮的鋸齒差異，讓原圖與縮圖雜湊接近 */
@@ -1019,22 +1020,6 @@ function dHashFromBlob(blob){
     img.src = url;
   });
 }
-function dHashFromPhoto(photo){
-  var id = photoId(photo);
-  if(!id) return Promise.resolve("");
-  if(photoHashCache[id]) return photoHashCache[id];
-  var small = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w400";
-  photoHashCache[id] = fetch(small).then(function(res){
-    if(!res.ok) throw new Error("thumb " + res.status);
-    return res.blob();
-  }).catch(function(){
-    return fetch(photoThumbUrl(photo)).then(function(res){
-      if(!res.ok) throw new Error("thumb " + res.status);
-      return res.blob();
-    });
-  }).then(dHashFromBlob).catch(function(){ return ""; });
-  return photoHashCache[id];
-}
 function hammingHex(a, b){
   if(!a || !b || a.length !== b.length) return 999;
   var d = 0;
@@ -1045,55 +1030,40 @@ function hammingHex(a, b){
   return d;
 }
 /* 送出前檢查：新照片 vs 同成員所有既有紀錄照片（跨週、跨看板），
-   以及同次上傳彼此之間。回傳 {duplicate, record, failed}。 */
+   以及同次上傳彼此之間。只比對 note 標記裡的 dHash，不下載舊照片
+   （iOS 跨站下載 Drive 縮圖會被擋）。回傳
+   {duplicate, record, sameBatch, unmarked, unreadable}：
+   unmarked＝同成員舊照片中還沒有 dHash 標記的張數（無法確認是否重複，
+   擋下送出）；unreadable＝新照片本身算不出 dHash（擋下送出）。 */
 function checkHistoryPhotoDuplicates(member, items, excludeId){
-  if(!items.length) return Promise.resolve({duplicate: false, failed: 0});
+  if(!items.length) return Promise.resolve({duplicate: false, unmarked: 0, unreadable: 0});
   return Promise.all(items.map(function(it){
     return it.dhash ? Promise.resolve(it.dhash)
       : dHashFromBlob(it.file).then(function(h){ it.dhash = h; return h; });
   })).then(function(newHashes){
+    var unreadable = newHashes.filter(function(h){ return !h; }).length;
+    if(unreadable) return {duplicate: false, unmarked: 0, unreadable: unreadable};
     var i, j;
     for(i = 0; i < newHashes.length; i++){
       for(j = i + 1; j < newHashes.length; j++){
         if(hammingHex(newHashes[i], newHashes[j]) <= DHASH_DUP_MAX){
-          return {duplicate: true, sameBatch: true, failed: 0};
+          return {duplicate: true, sameBatch: true, unmarked: 0, unreadable: 0};
         }
       }
     }
-    /* 先用 note 標記裡存的 dHash 比對，該紀錄照片都有標記就不必下載 */
-    var toDownload = [];
-    var dupRecord = null;
+    var dupRecord = null, unmarked = 0;
     state.records.forEach(function(r){
       if(r.member !== member) return;
       if(excludeId && String(r.id) === String(excludeId)) return;
       var photos = Array.isArray(r.photos) ? r.photos : [];
       var stored = parsePhotoKeys(r.note).filter(function(k){ return k.indexOf("dhash:") === 0; })
         .map(function(k){ return k.slice(6); });
+      if(stored.length < photos.length) unmarked += photos.length - stored.length;
       stored.forEach(function(h){
         if(newHashes.some(function(nh){ return hammingHex(nh, h) <= DHASH_DUP_MAX; })) dupRecord = r;
       });
-      if(stored.length < photos.length){
-        photos.forEach(function(p){ toDownload.push({photo: p, record: r}); });
-      }
     });
-    if(dupRecord) return {duplicate: true, record: dupRecord, failed: 0};
-    /* 下載既有照片縮圖算 dHash（舊紀錄無標記也抓得到），分批避免一次太多 */
-    var failed = 0, found = null, idx = 0;
-    function nextBatch(){
-      if(found || idx >= toDownload.length){
-        return Promise.resolve({duplicate: !!found, record: found, failed: failed});
-      }
-      var batch = toDownload.slice(idx, idx + 4); idx += 4;
-      return Promise.all(batch.map(function(entry){
-        return dHashFromPhoto(entry.photo).then(function(h){
-          if(!h){ failed++; return; }
-          if(newHashes.some(function(nh){ return hammingHex(nh, h) <= DHASH_DUP_MAX; })){
-            found = entry.record;
-          }
-        });
-      })).then(nextBatch);
-    }
-    return nextBatch();
+    return {duplicate: !!dupRecord, record: dupRecord, unmarked: unmarked, unreadable: 0};
   });
 }
 
@@ -1264,17 +1234,23 @@ function openRecordForm(board, presetMember, rec){
             "，不能重複打卡 🚫");
         return;
       }
-      if(result.failed){
+      if(result.unreadable){
         submitBtn.disabled = false;
         submitBtn.textContent = isEdit ? "儲存修改" : "送出打卡";
-        toast("有 " + result.failed + " 張舊照片檢查失敗，請檢查網路後再送出 🚫");
+        toast("有一張新照片讀取不到，無法檢查是否重複，請移除後重新選擇照片再送出 🚫");
+        return;
+      }
+      if(result.unmarked){
+        submitBtn.disabled = false;
+        submitBtn.textContent = isEdit ? "儲存修改" : "送出打卡";
+        toast("有 " + result.unmarked + " 張舊照片還沒有防重複標記，無法確認這張是否重複，先不能送出，請通知管理者補上標記後再試 🚫");
         return;
       }
       continueSubmit();
     }).catch(function(){
       submitBtn.disabled = false;
       submitBtn.textContent = isEdit ? "儲存修改" : "送出打卡";
-      toast("照片檢查失敗，請檢查網路後再送出 🚫");
+      toast("照片檢查沒有完成，先不能送出，請重新選擇照片後再試 🚫");
     });
 
     function continueSubmit(){
