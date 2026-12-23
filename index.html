@@ -608,7 +608,8 @@ function weeklyReportText(board){
   var lists = {ontime: [], makeup: [], missing: []}, total = 0;
   state.members.forEach(function(m){
     var st = readingWeekStats(m, ws); total += st.count;
-    lists[st.status].push(m + "（" + st.count + "/" + goal + " 篇）");
+    /* 未交／待加油名單只列名字，不顯示篇數；準時／補交保留篇數。 */
+    lists[st.status].push(st.status === "missing" ? m : m + "（" + st.count + "/" + goal + " 篇）");
   });
   var missingLabel = phase === "ontime" ? "待加油" : "未交";
   return [b.emoji + " " + b.displayName + "戰報",
