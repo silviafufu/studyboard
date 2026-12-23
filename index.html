@@ -6,80 +6,102 @@
 <title>5樓雞娃虎媽</title>
 <style>
 :root{
-  --bg:#fffaf2; --ink:#4a2f23; --muted:#8a6f5f; --pink:#ffd9e3; --pink2:#fff0f4;
-  --yellow:#ffd94d; --cream:#fff6df; --green-bg:#e6f4ea; --green:#1d5c4d; --green2:#2e7d5b;
-  --border:2.5px solid var(--ink); --shadow:4px 4px 0 var(--ink); --radius:18px;
+  --bg:#faf7f0; --ink:#24382c; --deep:#173d2a; --muted:#7c8779;
+  --pink:#f7dbe4; --pink2:#fdf1f4; --yellow:#ffd94d; --cream:#fbf3df;
+  --dash:#e1eee0; --green:#234636; --green2:#2e7d5b; --lime:#8fe388;
+  --beige:#f1e0c6; --line:#e7e1d3; --radius:22px;
+  --shadow:0 2px 12px rgba(60,85,65,.08);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;line-height:1.55;font-size:16px}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-button:disabled{opacity:.45;cursor:not-allowed}
-.wrap{max-width:640px;margin:0 auto;padding:18px 14px 110px}
-.pill{display:inline-block;background:var(--pink);border:2px solid var(--ink);border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
-.pill.yellow{background:var(--yellow)} .pill.cream{background:var(--cream)} .pill.green{background:#cdeeda}
-h1{font-size:34px;line-height:1.2;margin:10px 0 6px;font-weight:900}
+button:disabled{opacity:.4;cursor:not-allowed}
+.wrap{max-width:640px;margin:0 auto;padding:14px 14px 110px}
+.pill{display:inline-block;background:var(--pink);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700}
+.pill.yellow{background:var(--yellow)} .pill.cream{background:var(--cream)} .pill.green{background:#d9ecd2}
+h1{font-size:34px;line-height:1.2;margin:10px 0 6px;font-weight:900;color:var(--deep)}
 h2{font-size:22px;margin:0 0 8px;font-weight:900}
 h3{font-size:18px;margin:0 0 6px;font-weight:900}
 .muted{color:var(--muted)} .small{font-size:13px}
-.card{background:#fff;border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
-.card.pink{background:var(--pink2)} .card.cream{background:var(--cream)} .card.green{background:var(--green-bg)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:var(--border);border-radius:999px;padding:9px 18px;font-weight:800;box-shadow:3px 3px 0 var(--ink);text-decoration:none}
-.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
-.btn.primary{background:var(--yellow)} .btn.green{background:var(--green);color:#fff;border-color:var(--green);box-shadow:3px 3px 0 #123c32}
-.btn.beige{background:#f3e5cf} .btn.danger{background:#ffe1e1} .btn.small{padding:5px 13px;font-size:14px;box-shadow:2px 2px 0 var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+.card.pink{background:var(--pink2)} .card.cream{background:var(--cream)} .card.green{background:var(--dash)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 18px;font-weight:800;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--yellow);border-color:var(--yellow)}
+.btn.green{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.beige{background:var(--beige);color:#6b4a2a;border-color:var(--beige)}
+.btn.danger{background:#fde8e8;border-color:#fde8e8;color:#a33}
+.btn.small{padding:6px 14px;font-size:14px}
 .btn.block{width:100%}
 .tabs{display:flex;gap:8px;margin:16px 0 4px}
-.tabs button{flex:1;background:#fff;border:var(--border);border-radius:999px;padding:10px 4px;font-weight:900;box-shadow:3px 3px 0 var(--ink)}
-.tabs button.on{background:var(--yellow)}
-.board-card{display:block;width:100%;text-align:left;background:#fff;border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
-.board-card .title{font-size:21px;font-weight:900;margin:6px 0 2px}
+.tabs button{flex:1;background:#fff;border:1px solid var(--line);border-radius:999px;padding:10px 4px;font-weight:900;color:var(--muted)}
+.tabs button.on{background:#dcead8;color:var(--deep);border-color:#dcead8}
+.board-card{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+.board-card .title{font-size:21px;font-weight:900;margin:6px 0 2px;color:var(--deep)}
 .row{display:flex;align-items:center;gap:10px} .row.between{justify-content:space-between} .grow{flex:1;min-width:0}
-.banner{border:var(--border);border-radius:14px;padding:12px 14px;margin:14px 0;background:#fff3cd;box-shadow:3px 3px 0 var(--ink);font-weight:700}
-.banner.error{background:#ffe1e1}
-.dashed{border-top:2px dashed #d9c3b2;margin:12px 0}
+.banner{border-radius:14px;padding:12px 14px;margin:14px 0;background:#fff3cd;font-weight:700}
+.banner.error{background:#fde8e8}
+.dashed{border-top:1px dashed var(--line);margin:12px 0}
 .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.stat{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .stat .num{font-size:24px;font-weight:900}
-input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{width:100%;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;background:#fff;margin-top:4px}
+input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{width:100%;border:1px solid #d8d2c4;border-radius:14px;padding:10px 12px;background:#fff;margin-top:4px}
 textarea{min-height:84px;resize:vertical}
 label{display:block;font-weight:800;margin:14px 0 0}
 label .hint{font-weight:400;color:var(--muted);font-size:13px}
-.week-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;font-weight:900}
-.week-nav button{width:42px;height:42px;border-radius:50%;background:#fff;border:var(--border);font-size:20px;font-weight:900;box-shadow:2px 2px 0 var(--ink)}
-.big-num{font-size:52px;font-weight:900;line-height:1;color:var(--green)}
-.progress{height:16px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;margin:12px 0}
-.progress>div{height:100%;background:var(--green2);transition:width .3s}
-.filter-row{display:flex;gap:10px} .filter-row .btn{flex:1}
-.member-card{background:#fff;border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin:14px 0}
-.avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;background:var(--pink);border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900}
-.done-tag{background:#cdeeda;border:2px solid var(--green);color:var(--green);border-radius:999px;padding:4px 12px;font-weight:900;font-size:14px;white-space:nowrap}
-.expand-btn{width:100%;margin-top:12px;background:var(--green-bg);border:2px solid var(--green);color:var(--green);border-radius:12px;padding:9px;font-weight:900}
-.record{border-top:2px dashed #d9c3b2;padding:12px 0 4px;margin-top:12px}
+/* ===== 打卡看板儀表板（固定上方） ===== */
+.dash{position:sticky;top:8px;z-index:30;background:var(--dash);border-radius:24px;padding:18px;margin:0 0 14px;box-shadow:0 6px 20px rgba(50,80,60,.14)}
+.dash .home-btn{background:rgba(255,255,255,.75);border:none;border-radius:14px;padding:8px 16px;font-weight:800;color:var(--deep)}
+.dash h2{font-size:26px;color:var(--deep);margin:14px 0 4px;line-height:1.25}
+.week-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px;font-weight:900;font-size:17px;color:var(--deep)}
+.week-nav button{width:48px;height:48px;flex:0 0 48px;border-radius:16px;background:rgba(255,255,255,.8);border:none;font-size:20px;font-weight:900;color:var(--deep)}
+.dash-stats{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:8px}
+.big-line{display:flex;align-items:baseline;gap:6px}
+.big-num{font-size:58px;font-weight:900;line-height:1;color:var(--deep)}
+.big-unit{font-size:17px;font-weight:800;color:var(--deep)}
+.dash-total-label{font-weight:700;color:var(--deep);margin-top:2px}
+.dash-side{text-align:right;color:var(--deep)}
+.dash-side .rate{font-weight:900;font-size:17px}
+.progress{height:10px;border-radius:999px;background:rgba(255,255,255,.75);overflow:hidden;margin:14px 0}
+.progress>div{height:100%;background:var(--green2);border-radius:999px;transition:width .3s}
+.filter-row{display:flex;gap:10px}
+.filter-row .btn{flex:1;padding:14px 6px;border-radius:16px;font-size:17px;border:2px solid transparent}
+.filter-row .btn.active{border-color:var(--deep)}
+/* ===== 成員卡 ===== */
+.member-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+.avatar{width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:var(--deep)}
+.member-name{font-size:19px;font-weight:900;color:var(--deep);word-break:break-all}
+.done-tag{background:var(--lime);color:var(--deep);border-radius:14px;padding:9px 14px;font-weight:900;font-size:17px;white-space:nowrap}
+.checkin-btn{background:#efece4;color:var(--deep);border:none;border-radius:14px;padding:11px 16px;font-weight:800;font-size:16px;white-space:nowrap}
+.member-meta{margin-top:8px;color:var(--ink)}
+.member-meta .recent{color:var(--muted)}
+.expand-btn{width:100%;margin-top:12px;background:#e8f1e3;border:none;color:var(--deep);border-radius:14px;padding:12px 14px;font-weight:900;text-align:left}
+.record{border-top:1px dashed var(--line);padding:12px 0 4px;margin-top:12px}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.thumbs img{width:84px;height:84px;object-fit:cover;border:2px solid var(--ink);border-radius:12px;cursor:pointer;background:#eee}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:14px;cursor:pointer;background:#eee}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.chip{background:var(--cream);border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
-.fixed-bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,250,242,.96);border-top:2.5px solid var(--ink);padding:12px 14px calc(12px + env(safe-area-inset-bottom));z-index:40}
+.chip{background:var(--cream);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+.fixed-bar{position:fixed;left:0;right:0;bottom:0;background:rgba(250,247,240,.97);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom));z-index:40}
 .fixed-bar .inner{max-width:640px;margin:0 auto;display:flex;gap:10px}
-.fixed-bar .btn{flex:1}
-.modal-back{position:fixed;inset:0;background:rgba(74,47,35,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
-.modal{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border:var(--border);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
-@media(min-width:700px){.modal-back{align-items:center}.modal{border-radius:22px;border-bottom:var(--border)}}
+.fixed-bar .btn{flex:1;background:#f0ebe0;border:none;border-radius:16px;padding:13px 6px;color:var(--deep)}
+.modal-back{position:fixed;inset:0;background:rgba(36,56,44,.5);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal-back{align-items:center}.modal{border-radius:22px}}
 .photo-edit{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
 .photo-edit figure{margin:0;text-align:center}
-.photo-edit img{width:84px;height:84px;object-fit:cover;border:2px solid var(--ink);border-radius:12px;display:block}
+.photo-edit img{width:84px;height:84px;object-fit:cover;border-radius:14px;display:block}
 .photo-edit button{margin-top:4px}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
 .lightbox img{max-width:100%;max-height:82vh;border-radius:12px}
 .lightbox .bar{display:flex;gap:12px;margin-top:14px;align-items:center;color:#fff;font-weight:800}
-.lightbox .bar button{background:#fff;border:2px solid #fff;border-radius:999px;padding:8px 18px;font-weight:900}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;background:var(--ink);color:#fff;border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:92vw;text-align:center}
+.lightbox .bar button{background:#fff;border:none;border-radius:999px;padding:8px 18px;font-weight:900}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;background:var(--deep);color:#fff;border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 audio{width:100%;margin-top:8px}
-.idiom{padding:12px 0;border-top:2px dashed #d9c3b2}
+.idiom{padding:12px 0;border-top:1px dashed var(--line)}
 .idiom:first-of-type{border-top:none}
-a{color:var(--green);font-weight:800;word-break:break-all}
+a{color:var(--green2);font-weight:800;word-break:break-all}
 .empty{text-align:center;color:var(--muted);padding:22px 10px;font-weight:700}
 .member-row{display:flex;gap:8px;align-items:center;margin:10px 0}
 .member-row input{margin-top:0}
@@ -98,14 +120,13 @@ var API_URL = (CONFIG.apiUrl || "").trim();
 var CONFIG_IDIOMS = Array.isArray(CONFIG.idioms) ? CONFIG.idioms : [];
 var DEFAULT_MEMBERS = ["Silviaaa","吱吱💩","如媛","妙麗🎨","愛蜜莉🐯-ISTP-T","旅小佳","曾欣恩","阿尼🐒","Aiti","Amanda","Amanda(Yun)","Clare👣","Iris🌈✨","JiaYi","lilblack","Lynn琳","sofilai","Yifen","♡ ෆ 咕咕寶🧸","🫧沛語💫☄️"];
 var BOARDS = {
-  reading:{name:"閱讀打卡看板",emoji:"📖",tab:"daily"},
-  composition:{name:"作文打卡看板",emoji:"✏️",tab:"daily"},
-  math:{name:"數學打卡看板",emoji:"🔢",tab:"daily"},
-  zhFinished:{name:"中文完本",emoji:"📚",desc:"記下讀完的中文書或寫完的冊本",tab:"finished"},
-  enFinished:{name:"英文完本",emoji:"🌍",desc:"記下讀完的英文書或寫完的冊本",tab:"finished"},
-  mathFinished:{name:"數學完本",emoji:"🧮",desc:"記下寫完的數學練習冊",tab:"finished"}
+  reading:{name:"閱讀打卡看板",displayName:"閱讀測驗每週打卡看板",emoji:"📖",tab:"daily",unit:"篇",goal:2,doneVerb:"已完讀",totalLabel:"全群總篇數",expandLabel:"展開閱讀紀錄"},
+  composition:{name:"作文打卡看板",displayName:"作文打卡看板",emoji:"✏️",tab:"daily",unit:"次",goal:1,doneVerb:"已打卡",totalLabel:"全群總次數",expandLabel:"展開紀錄"},
+  math:{name:"數學打卡看板",displayName:"數學打卡看板",emoji:"🔢",tab:"daily",unit:"次",goal:1,doneVerb:"已打卡",totalLabel:"全群總次數",expandLabel:"展開紀錄"},
+  zhFinished:{name:"中文完本",displayName:"中文完本",emoji:"📚",desc:"記下讀完的中文書或寫完的冊本",tab:"finished",unit:"次",goal:1,doneVerb:"已打卡",totalLabel:"全群總次數",expandLabel:"展開紀錄"},
+  enFinished:{name:"英文完本",displayName:"英文完本",emoji:"🌍",desc:"記下讀完的英文書或寫完的冊本",tab:"finished",unit:"次",goal:1,doneVerb:"已打卡",totalLabel:"全群總次數",expandLabel:"展開紀錄"},
+  mathFinished:{name:"數學完本",displayName:"數學完本",emoji:"🧮",desc:"記下寫完的數學練習冊",tab:"finished",unit:"次",goal:1,doneVerb:"已打卡",totalLabel:"全群總次數",expandLabel:"展開紀錄"}
 };
-var WEEK_GOAL = 2;
 
 var state = {
   members: DEFAULT_MEMBERS.slice(),
@@ -254,10 +275,10 @@ function refreshAfterChange(){
 }
 function showRecord(board, saved){
   state.view = "board"; state.board = board;
-  if(board === "reading" && saved){
+  if(saved){
     state.weekStart = mondayOf(saved.date || todayTW());
     state.filter = "all";
-    if(saved.member) state.expanded[saved.member] = true;
+    if(saved.member) state.expanded[board + ":" + saved.member] = true;
   }
   render();
   if(saved && saved.id){
@@ -274,17 +295,18 @@ function boardRecords(board){
       return String(b.createdAt || "") < String(a.createdAt || "") ? -1 : 1;
     });
 }
-function readingCountInWeek(member, weekStart){
+function boardGoal(board){ return BOARDS[board].goal || 1; }
+function countInWeek(member, board, weekStart){
   var end = addDays(weekStart, 6);
   return state.records.reduce(function(sum, r){
-    return (r.board === "reading" && r.member === member && r.date >= weekStart && r.date <= end)
-      ? sum + (Number(r.count) || 0) : sum;
+    if(r.board !== board || r.member !== member || r.date < weekStart || r.date > end) return sum;
+    return sum + (board === "reading" ? (Number(r.count) || 0) : 1);
   }, 0);
 }
-function streakWeeks(member, weekStart){
-  var start = weekStart, n = 0;
-  if(readingCountInWeek(member, start) < WEEK_GOAL) start = addDays(start, -7);
-  while(readingCountInWeek(member, start) >= WEEK_GOAL && n < 260){ n++; start = addDays(start, -7); }
+function streakWeeks(member, board, weekStart){
+  var goal = boardGoal(board), start = weekStart, n = 0;
+  if(countInWeek(member, board, start) < goal) start = addDays(start, -7);
+  while(countInWeek(member, board, start) >= goal && n < 260){ n++; start = addDays(start, -7); }
   return n;
 }
 function upsertRecord(rec){
@@ -404,94 +426,107 @@ function renderHome(){
     '<p><button class="btn primary block" data-action="copy-monthly">📋 複製本月戰報</button></p></div>';
 }
 
-/* ===== 閱讀看板 ===== */
-function weeklyReportText(){
+/* ===== 打卡看板（閱讀／作文／數學／完本共用版面） ===== */
+var AVATAR_COLORS = ["#f6ddc9","#f3ecc8","#d9ecd2","#f9dede","#dde8f5","#eadff5"];
+function weeklyReportText(board){
+  var b = BOARDS[board], goal = boardGoal(board);
   var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
   var done = [], todo = [], total = 0;
   state.members.forEach(function(m){
-    var c = readingCountInWeek(m, ws); total += c;
-    if(c >= WEEK_GOAL) done.push(m + "（" + c + " 篇）"); else todo.push(m + "（" + c + "/" + WEEK_GOAL + "）");
+    var c = countInWeek(m, board, ws); total += c;
+    if(c >= goal) done.push(m + "（" + c + " " + b.unit + "）");
+    else todo.push(m + "（" + c + "/" + goal + "）");
   });
-  return ["📖 閱讀測驗每週打卡戰報",
+  return [b.emoji + " " + b.displayName + "戰報",
     wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we),
-    "本週全群共讀 " + total + " 篇",
+    "本週全群共 " + total + " " + b.unit,
     "✅ 已完成 " + done.length + " 位：" + (done.join("、") || "尚無"),
     "💪 待加油 " + todo.length + " 位：" + (todo.join("、") || "全員完成，太棒了！")].join("\n");
 }
-function renderReading(){
+function recordItemHtml(board, r){
+  return '<div class="record" id="record-' + esc(r.id) + '"><div class="muted small">' +
+    esc(fmtDateTime(r.createdAt || r.date)) +
+    (board === "reading" ? "・" + (Number(r.count) || 0) + " 篇" : "") + "</div>" +
+    (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
+    (r.note ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(r.note) + "</div>" : "") +
+    thumbsHtml(r) +
+    '<div class="row"><button class="btn small" data-action="edit-record" data-id="' + esc(r.id) + '">編輯這筆</button>' +
+    '<button class="btn small danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除這筆</button></div>' +
+    (board === "reading" ? "" : commentHtml(r)) + "</div>";
+}
+function renderBoard(board){
+  var b = BOARDS[board], goal = boardGoal(board);
   var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
   var isCurrent = ws >= mondayOf(todayTW());
-  var perMember = state.members.map(function(m){
-    var recs = boardRecords("reading").filter(function(r){
+  var perMember = state.members.map(function(m, idx){
+    var recs = boardRecords(board).filter(function(r){
       return r.member === m && r.date >= ws && r.date <= we;
     });
-    var count = recs.reduce(function(s,r){ return s + (Number(r.count) || 0); }, 0);
+    var count = recs.reduce(function(s,r){
+      return s + (board === "reading" ? (Number(r.count) || 0) : 1);
+    }, 0);
     var last = recs.length ? recs.map(function(r){ return r.createdAt || r.date; }).sort().pop() : "";
-    return {name: m, recs: recs, count: count, done: count >= WEEK_GOAL, last: last, streak: streakWeeks(m, ws)};
+    return {name: m, idx: idx, recs: recs, count: count, done: count >= goal,
+            last: last, streak: streakWeeks(m, board, ws)};
   });
-  var totalPages = perMember.reduce(function(s,x){ return s + x.count; }, 0);
-  var allPages = boardRecords("reading").reduce(function(s,r){ return s + (Number(r.count) || 0); }, 0);
+  var total = perMember.reduce(function(s,x){ return s + x.count; }, 0);
   var doneN = perMember.filter(function(x){ return x.done; }).length;
-  var joinedN = perMember.filter(function(x){ return x.count > 0; }).length;
   var rate = state.members.length ? Math.round(doneN / state.members.length * 100) : 0;
-
   var shown = perMember.filter(function(x){
     return state.filter === "all" || (state.filter === "done" ? x.done : !x.done);
   });
 
   var memberCards = shown.length ? shown.map(function(x){
-    var expanded = !!state.expanded[x.name];
+    var key = board + ":" + x.name;
+    var expanded = !!state.expanded[key];
     var recHtml = "";
     if(expanded){
-      recHtml = x.recs.length ? x.recs.map(function(r){
-        return '<div class="record" id="record-' + esc(r.id) + '"><div class="muted small">' + esc(fmtDateTime(r.createdAt || r.date)) + "・" + (Number(r.count) || 0) + " 篇</div>" +
-          (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
-          (r.note ? "<div>" + esc(r.note) + "</div>" : "") +
-          thumbsHtml(r) +
-          '<div class="row"><button class="btn small" data-action="edit-record" data-id="' + esc(r.id) + '">編輯這筆</button>' +
-          '<button class="btn small danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除這筆</button></div></div>';
-      }).join("") : '<div class="empty">本週還沒有閱讀紀錄</div>';
-      recHtml += '<p><button class="btn primary block" data-action="add-record" data-board="reading" data-member="' + esc(x.name) + '">＋ 新增打卡</button></p>';
+      recHtml = x.recs.length
+        ? x.recs.map(function(r){ return recordItemHtml(board, r); }).join("")
+        : '<div class="empty">本週還沒有紀錄</div>';
+      recHtml += '<p><button class="btn primary block" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">＋ 新增打卡</button></p>';
     }
     return '<div class="member-card"><div class="row">' +
-      '<div class="avatar">' + esc(Array.from(String(x.name).trim())[0] || "?") + "</div>" +
-      '<div class="grow"><strong>' + esc(x.name) + "</strong>" +
-      (x.streak > 0 ? '<div class="small">🔥 連勝 ' + x.streak + " 週</div>" : "") +
-      '<div class="muted small">' + (x.last ? "最近打卡：" + esc(fmtDateTime(x.last)) : "本週尚未打卡") + "・進度 " + x.count + "/" + WEEK_GOAL + "</div></div>" +
+      '<div class="avatar" style="background:' + AVATAR_COLORS[x.idx % AVATAR_COLORS.length] + '">' +
+        esc(Array.from(String(x.name).trim())[0] || "?") + "</div>" +
+      '<div class="grow"><span class="member-name">' + esc(x.name) + "</span></div>" +
       (x.done
-        ? '<span class="done-tag">✅ 已完讀・' + x.count + " 篇</span>"
-        : '<button class="btn small primary" data-action="add-record" data-board="reading" data-member="' + esc(x.name) + '">點我打卡</button>') +
+        ? '<span class="done-tag">✅ ' + b.doneVerb + "・" + x.count + " " + b.unit + "</span>"
+        : '<button class="checkin-btn" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">點我打卡</button>') +
       "</div>" +
-      '<button class="expand-btn" data-action="toggle-expand" data-member="' + esc(x.name) + '">' +
-      (expanded ? "▼ 收起閱讀紀錄" : "▶ 展開閱讀紀錄") + "</button>" + recHtml + "</div>";
+      '<div class="member-meta">🔥 連勝 ' + x.streak + " 週" +
+      (!x.done && x.count > 0 ? "・已" + (board === "reading" ? "讀 " : "打卡 ") + x.count + "/" + goal + " " + b.unit : "") +
+      (x.last ? '<div class="recent">最近打卡：' + esc(fmtDateTime(x.last)) + "</div>" : "") +
+      "</div>" +
+      '<button class="expand-btn" data-action="toggle-expand" data-key="' + esc(key) + '">' +
+      (expanded ? "▼ 收起紀錄" : "▶ " + b.expandLabel) + "</button>" + recHtml + "</div>";
   }).join("") : '<div class="empty">這個分類目前沒有成員</div>';
 
   document.getElementById("app").innerHTML =
     backendBanner() +
-    '<div class="card green">' +
-    '<button class="btn small" data-action="home">← 回首頁</button>' +
-    '<h2 style="margin-top:12px">📖 閱讀測驗每週打卡看板</h2>' +
-    '<div class="week-nav"><button data-action="week-prev" aria-label="上一週">‹</button>' +
+    '<div class="dash">' +
+    '<button class="home-btn" data-action="home">← 回首頁</button>' +
+    "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2>" +
+    '<div class="week-nav"><button data-action="week-prev" aria-label="上一週">←</button>' +
     "<span>" + wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we) + "</span>" +
-    '<button data-action="week-next" aria-label="下一週"' + (isCurrent ? " disabled" : "") + ">›</button></div>" +
-    '<div class="row between"><div><div class="big-num">' + totalPages + '</div>' +
-    '<div class="muted">本週總篇數・全群總篇數 ' + allPages + " 篇</div></div>" +
-    '<div style="text-align:right"><strong>參與成員 ' + joinedN + " / " + state.members.length + " 位</strong>" +
-    '<div class="muted">完成率 ' + rate + "%</div></div></div>" +
+    '<button data-action="week-next" aria-label="下一週"' + (isCurrent ? " disabled" : "") + ">→</button></div>" +
+    '<div class="dash-stats"><div><div class="big-line"><span class="big-num">' + total + '</span>' +
+    '<span class="big-unit">' + b.unit + '</span></div>' +
+    '<div class="dash-total-label">' + b.totalLabel + "</div></div>" +
+    '<div class="dash-side"><div>參與成員 ' + state.members.length + " 位</div>" +
+    '<div class="rate">完成率 ' + rate + "%</div></div></div>" +
     '<div class="progress"><div style="width:' + rate + '%"></div></div>' +
     '<div class="filter-row">' +
-    '<button class="btn green" data-action="filter" data-filter="done">✓ 已完成 ' + doneN + " 位</button>" +
-    '<button class="btn beige" data-action="filter" data-filter="todo">待加油 ' + (state.members.length - doneN) + " 位</button></div>" +
-    (state.filter !== "all"
-      ? '<p><button class="btn small block" data-action="filter" data-filter="all">顯示全部成員</button></p>' : "") +
+    '<button class="btn green' + (state.filter === "done" ? " active" : "") + '" data-action="filter" data-filter="done">✓ 已完成 ' + doneN + " 位</button>" +
+    '<button class="btn beige' + (state.filter === "todo" ? " active" : "") + '" data-action="filter" data-filter="todo">待加油 ' + (state.members.length - doneN) + " 位</button></div>" +
     "</div>" + memberCards +
     '<div class="fixed-bar"><div class="inner">' +
-    '<button class="btn primary" data-action="copy-weekly">一鍵複製群組戰報</button>' +
+    '<button class="btn" data-action="copy-weekly">一鍵複製群組戰報</button>' +
     '<button class="btn" data-action="member-manage">成員管理</button>' +
     "</div></div>";
 }
 
-/* ===== 作文／數學／完本看板 ===== */
+/* ===== 評論區 ===== */
 function commentHtml(rec){
   var has = (rec.comment && String(rec.comment).trim()) ||
             (rec.suggestion && String(rec.suggestion).trim()) ||
@@ -513,36 +548,6 @@ function commentHtml(rec){
   }
   return html;
 }
-function renderGeneric(board){
-  var b = BOARDS[board];
-  var recs = boardRecords(board);
-  var counts = {};
-  recs.forEach(function(r){ counts[r.member] = (counts[r.member] || 0) + 1; });
-  var overview = Object.keys(counts).sort(function(a,b2){ return counts[b2] - counts[a]; })
-    .map(function(m){ return '<span class="chip">' + esc(m) + "・" + counts[m] + " 次</span>"; }).join("");
-
-  var cards = recs.length ? recs.map(function(r){
-    return '<div class="card" id="record-' + esc(r.id) + '"><div class="row between"><span class="pill cream">' + esc(r.date || "") + "</span>" +
-      "<strong>" + esc(r.member || "") + "</strong></div>" +
-      (r.title ? '<h3 style="margin-top:10px">' + esc(r.title) + "</h3>" : "") +
-      (r.note ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(r.note) + "</div>" : "") +
-      thumbsHtml(r) +
-      '<div class="row"><button class="btn small" data-action="edit-record" data-id="' + esc(r.id) + '">編輯打卡</button>' +
-      '<button class="btn small danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除打卡</button></div>' +
-      commentHtml(r) + "</div>";
-  }).join("") : '<div class="card empty">還沒有打卡紀錄，來新增第一筆吧 ✨</div>';
-
-  document.getElementById("app").innerHTML =
-    backendBanner() +
-    '<div class="row between"><button class="btn small" data-action="home">← 回首頁</button>' +
-    '<button class="btn primary small" data-action="add-record" data-board="' + board + '">＋ 新增打卡</button></div>' +
-    "<h1>" + b.emoji + " " + esc(b.name) + "</h1>" +
-    (b.desc ? '<p class="muted">' + esc(b.desc) + "</p>" : "") +
-    '<div class="card cream"><h3>總覽（依上傳者計次）</h3>' +
-    (overview ? '<div class="chips">' + overview + "</div>" : '<div class="muted">尚無打卡</div>') + "</div>" +
-    cards;
-}
-
 /* ===== 彈窗 ===== */
 function openModal(html){
   document.getElementById("overlay").innerHTML =
@@ -868,8 +873,7 @@ function render(keepScroll){
     document.getElementById("app").innerHTML = '<div class="loading">載入中…</div>';
     return;
   }
-  if(state.view === "board" && state.board === "reading") renderReading();
-  else if(state.view === "board") renderGeneric(state.board);
+  if(state.view === "board") renderBoard(state.board);
   else renderHome();
   if(!keepScroll) window.scrollTo(0, 0);
 }
@@ -884,20 +888,20 @@ document.addEventListener("click", function(e){
   else if(action === "home"){ state.view = "home"; state.board = null; render(); }
   else if(action === "open-board"){
     state.board = el.getAttribute("data-board"); state.view = "board";
-    if(state.board === "reading"){ state.weekStart = mondayOf(todayTW()); state.filter = "all"; }
+    state.weekStart = mondayOf(todayTW()); state.filter = "all";
     render();
   }
   else if(action === "copy-monthly") copyText(monthlyReportText(), "本月戰報已複製 📋");
-  else if(action === "copy-weekly") copyText(weeklyReportText(), "本週戰報已複製 📋");
+  else if(action === "copy-weekly") copyText(weeklyReportText(state.board), "本週戰報已複製 📋");
   else if(action === "week-prev"){ state.weekStart = addDays(state.weekStart, -7); render(true); }
   else if(action === "week-next"){
     var next = addDays(state.weekStart, 7);
     if(next <= mondayOf(todayTW())){ state.weekStart = next; render(true); }
   }
-  else if(action === "filter"){ state.filter = el.getAttribute("data-filter"); render(true); }
+  else if(action === "filter"){ var f = el.getAttribute("data-filter"); state.filter = (state.filter === f ? "all" : f); render(true); }
   else if(action === "toggle-expand"){
-    var m = el.getAttribute("data-member");
-    state.expanded[m] = !state.expanded[m]; render(true);
+    var k = el.getAttribute("data-key");
+    state.expanded[k] = !state.expanded[k]; render(true);
   }
   else if(action === "member-manage") openMemberManage();
   else if(action === "add-record") openRecordForm(el.getAttribute("data-board"), el.getAttribute("data-member") || null, null);
