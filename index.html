@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>學習打卡看板</title>
+<title>5樓雞娃虎媽</title>
 <style>
 :root{
   --bg:#fffaf2; --ink:#4a2f23; --muted:#8a6f5f; --pink:#ffd9e3; --pink2:#fff0f4;
@@ -110,7 +110,6 @@ var WEEK_GOAL = 2;
 var state = {
   members: DEFAULT_MEMBERS.slice(),
   records: [], resources: [], idioms: CONFIG_IDIOMS.slice(),
-  nickname: localStorage.getItem("studyboard_nickname") || "",
   view: "home", board: null, tab: "daily",
   weekStart: null, filter: "all",
   expanded: {}, expandedComment: {},
@@ -126,6 +125,33 @@ function esc(s){
 function safeUrl(u){
   u = String(u || "").trim();
   return /^https?:\/\//i.test(u) ? u : "";
+}
+/* 後端 full 是 Drive 檢視頁（HTML），不能當 img src，會顯示破圖「？」。
+   改用照片 id 組 thumbnail 圖片網址（實測回 image/jpeg）。 */
+function photoId(p){
+  if(!p) return "";
+  if(p.id) return String(p.id);
+  var m = String(p.thumb || p.full || "").match(/(?:[?&]id=|\/d\/)([\w-]+)/);
+  return m ? m[1] : "";
+}
+function photoThumbUrl(p){
+  var id = photoId(p);
+  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w800";
+  return safeUrl(p && p.thumb);
+}
+function photoFullUrl(p){
+  var id = photoId(p);
+  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w1600";
+  return safeUrl(p && p.thumb);
+}
+function photoFallbackUrl(p){
+  var id = photoId(p);
+  return id ? "https://drive.google.com/uc?export=view&id=" + encodeURIComponent(id) : "";
+}
+function imgTag(src, fallback, attrs){
+  return '<img src="' + esc(src) + '" referrerpolicy="no-referrer"' +
+    (fallback ? ' onerror="this.onerror=null;this.src=\'' + esc(fallback) + '\'"' : "") +
+    " " + attrs + ">";
 }
 function toast(msg){
   var old = document.querySelector(".toast"); if(old) old.remove();
@@ -204,20 +230,40 @@ function api(action, payload){
     throw err;
   });
 }
-function bootstrap(){
-  state.loading = true; state.loadError = ""; render();
-  if(!API_URL){ state.loading = false; render(); return; }
-  api("bootstrap", {}).then(function(data){
+function fetchData(showLoading){
+  if(showLoading){ state.loading = true; state.loadError = ""; render(); }
+  if(!API_URL){ state.loading = false; render(); return Promise.resolve(); }
+  return api("bootstrap", {}).then(function(data){
     data = data || {};
     if(Array.isArray(data.members) && data.members.length) state.members = data.members;
     state.records = Array.isArray(data.records) ? data.records : [];
     state.resources = Array.isArray(data.resources) ? data.resources : [];
     if(Array.isArray(data.idioms) && data.idioms.length) state.idioms = data.idioms;
-    state.loading = false; render();
+    state.loading = false; state.loadError = "";
+    render(true); /* 保留目前看板與捲動位置，資料直接更新在畫面上 */
   }).catch(function(err){
-    state.loading = false; state.loadError = err.message || "載入失敗";
-    render();
+    state.loading = false;
+    if(showLoading){ state.loadError = err.message || "載入失敗"; render(); }
   });
+}
+function bootstrap(){ fetchData(true); }
+/* 送出成功後：先用回傳資料立即更新畫面，再向後端重抓一次確認，
+   不用使用者重新整理頁面。 */
+function refreshAfterChange(){
+  fetchData(false);
+}
+function showRecord(board, saved){
+  state.view = "board"; state.board = board;
+  if(board === "reading" && saved){
+    state.weekStart = mondayOf(saved.date || todayTW());
+    state.filter = "all";
+    if(saved.member) state.expanded[saved.member] = true;
+  }
+  render();
+  if(saved && saved.id){
+    var el = document.getElementById("record-" + saved.id);
+    if(el) el.scrollIntoView({block: "center"});
+  }
 }
 
 /* ===== 資料查詢 ===== */
@@ -260,9 +306,9 @@ function thumbsHtml(rec){
   var photos = Array.isArray(rec.photos) ? rec.photos : [];
   if(!photos.length) return "";
   return '<div class="thumbs">' + photos.map(function(p, i){
-    var src = safeUrl(p.thumb) || safeUrl(p.full);
+    var src = photoThumbUrl(p);
     if(!src) return "";
-    return '<img src="' + esc(src) + '" alt="打卡照片" loading="lazy" data-action="photo" data-id="' + esc(rec.id) + '" data-idx="' + i + '">';
+    return imgTag(src, photoFallbackUrl(p), 'alt="打卡照片" loading="lazy" data-action="photo" data-id="' + esc(rec.id) + '" data-idx="' + i + '"');
   }).join("") + "</div>";
 }
 
@@ -343,11 +389,8 @@ function renderHome(){
 
   document.getElementById("app").innerHTML =
     '<span class="pill">LEARNING BOARD</span>' +
-    "<h1>學習打卡看板</h1>" +
+    "<h1>5樓雞娃虎媽</h1>" +
     '<p class="muted" style="margin:4px 0">打卡、找書單、看戰報，都從這裡開始。</p>' +
-    '<div class="row between" style="margin-top:10px"><strong>' +
-    (state.nickname ? esc(state.nickname) + ' 打卡中' : '') + '</strong>' +
-    '<button class="btn small" data-action="change-nickname">' + (state.nickname ? '更換暱稱' : '設定暱稱（選填）') + '</button></div>' +
     backendBanner() +
     '<div class="tabs">' +
       '<button data-action="tab" data-tab="daily" class="' + (state.tab==="daily"?"on":"") + '">每日打卡</button>' +
@@ -401,7 +444,7 @@ function renderReading(){
     var recHtml = "";
     if(expanded){
       recHtml = x.recs.length ? x.recs.map(function(r){
-        return '<div class="record"><div class="muted small">' + esc(fmtDateTime(r.createdAt || r.date)) + "・" + (Number(r.count) || 0) + " 篇</div>" +
+        return '<div class="record" id="record-' + esc(r.id) + '"><div class="muted small">' + esc(fmtDateTime(r.createdAt || r.date)) + "・" + (Number(r.count) || 0) + " 篇</div>" +
           (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
           (r.note ? "<div>" + esc(r.note) + "</div>" : "") +
           thumbsHtml(r) +
@@ -479,7 +522,7 @@ function renderGeneric(board){
     .map(function(m){ return '<span class="chip">' + esc(m) + "・" + counts[m] + " 次</span>"; }).join("");
 
   var cards = recs.length ? recs.map(function(r){
-    return '<div class="card"><div class="row between"><span class="pill cream">' + esc(r.date || "") + "</span>" +
+    return '<div class="card" id="record-' + esc(r.id) + '"><div class="row between"><span class="pill cream">' + esc(r.date || "") + "</span>" +
       "<strong>" + esc(r.member || "") + "</strong></div>" +
       (r.title ? '<h3 style="margin-top:10px">' + esc(r.title) + "</h3>" : "") +
       (r.note ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(r.note) + "</div>" : "") +
@@ -542,7 +585,7 @@ function compressImage(file){
   });
 }
 function fetchExistingPhoto(photo){
-  var src = safeUrl(photo.full) || safeUrl(photo.thumb);
+  var src = photoFullUrl(photo) || photoFallbackUrl(photo);
   if(!src) return Promise.reject(new Error("舊照片網址無效"));
   return fetch(src).then(function(res){
     if(!res.ok) throw new Error("舊照片下載失敗，請勾選「用新上傳的照片完全取代舊照片」並重新上傳要保留的照片");
@@ -558,8 +601,7 @@ function openRecordForm(board, presetMember, rec){
   var b = BOARDS[board];
   var keptPhotos = isEdit && Array.isArray(rec.photos) ? rec.photos.slice() : [];
   var photosTouched = false;
-  var defaultMember = presetMember || (isEdit ? rec.member :
-    (state.members.indexOf(state.nickname) >= 0 ? state.nickname : ""));
+  var defaultMember = presetMember || (isEdit ? rec.member : "");
   var today = todayTW();
 
   var fields = '<label>上傳者<select id="f-member">' + memberOptions(defaultMember) + "</select></label>";
@@ -600,8 +642,8 @@ function openRecordForm(board, presetMember, rec){
     var box = document.getElementById("existing-photos");
     if(!box) return;
     box.innerHTML = keptPhotos.length ? keptPhotos.map(function(p, i){
-      var src = safeUrl(p.thumb) || safeUrl(p.full);
-      return "<figure>" + (src ? '<img src="' + esc(src) + '" alt="現有照片">' : "") +
+      var src = photoThumbUrl(p);
+      return "<figure>" + (src ? imgTag(src, photoFallbackUrl(p), 'alt="現有照片"') : "") +
         '<br><button type="button" class="btn small danger" data-remove-photo="' + i + '">移除</button></figure>';
     }).join("") : '<span class="muted small">舊照片已全部移除</span>';
     box.querySelectorAll("[data-remove-photo]").forEach(function(btn){
@@ -671,7 +713,9 @@ function openRecordForm(board, presetMember, rec){
       });
     }).then(function(saved){
       upsertRecord(saved);
-      closeModal(); render();
+      closeModal();
+      showRecord(board, saved);
+      refreshAfterChange();
       toast(isEdit ? "已儲存修改 ✅" : "打卡成功 🎉");
     }).catch(function(err){
       submitBtn.disabled = false;
@@ -703,7 +747,7 @@ function openCommentForm(rec){
     }).then(function(saved){
       upsertRecord(saved);
       state.expandedComment[rec.id] = true;
-      closeModal(); render(); toast("評論已儲存 ✅");
+      closeModal(); render(true); refreshAfterChange(); toast("評論已儲存 ✅");
     }).catch(function(err){
       btn.disabled = false; btn.textContent = "儲存評論";
       toast(err.message || "儲存失敗，請稍後再試");
@@ -749,7 +793,7 @@ function openResourceForm(res){
         var i = state.resources.findIndex(function(r){ return String(r.id) === String(saved.id); });
         if(i >= 0) state.resources[i] = saved; else state.resources.push(saved);
       }
-      closeModal(); render(); toast("資源已儲存 ✅");
+      closeModal(); render(true); refreshAfterChange(); toast("資源已儲存 ✅");
     }).catch(function(err){
       btn.disabled = false; btn.textContent = "儲存";
       toast(err.message || "儲存失敗，請稍後再試");
@@ -796,36 +840,19 @@ function openMemberManage(){
 function memberAction(action, payload, okMsg){
   api(action, payload).then(function(data){
     if(data && Array.isArray(data.members)) state.members = data.members;
-    render(); openMemberManage(); toast(okMsg);
+    render(true); openMemberManage(); refreshAfterChange(); toast(okMsg);
   }).catch(function(err){ toast(err.message || "操作失敗，請稍後再試"); });
-}
-
-/* ===== 更換暱稱 ===== */
-function openNicknameForm(){
-  openModal(
-    '<div class="row between"><h2>設定暱稱（選填）</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
-    '<form id="nickname-form"><label>你的暱稱 <span class="hint">（不填也可以打卡；留空儲存會清除）</span><input type="text" id="nickname-input" value="' + esc(state.nickname) + '" placeholder="例如：阿尼🐒"></label>' +
-    '<p><button class="btn primary block" type="submit">儲存暱稱</button></p></form>'
-  );
-  document.getElementById("nickname-form").addEventListener("submit", function(e){
-    e.preventDefault();
-    var name = document.getElementById("nickname-input").value.trim();
-    state.nickname = name;
-    if(name) localStorage.setItem("studyboard_nickname", name);
-    else localStorage.removeItem("studyboard_nickname");
-    closeModal(); render(); toast(name ? "暱稱已更新 ✅" : "已清除暱稱，不填也可以打卡 ✅");
-  });
 }
 
 /* ===== 照片放大 ===== */
 function openLightbox(rec, idx){
-  var photos = (rec.photos || []).filter(function(p){ return safeUrl(p.full) || safeUrl(p.thumb); });
+  var photos = (rec.photos || []).filter(function(p){ return photoFullUrl(p); });
   if(!photos.length) return;
   var i = Math.min(Math.max(idx || 0, 0), photos.length - 1);
   function draw(){
-    var src = safeUrl(photos[i].full) || safeUrl(photos[i].thumb);
+    var src = photoFullUrl(photos[i]);
     document.getElementById("overlay").innerHTML =
-      '<div class="lightbox"><img src="' + esc(src) + '" alt="打卡照片放大">' +
+      '<div class="lightbox">' + imgTag(src, photoFallbackUrl(photos[i]), 'alt="打卡照片放大"') +
       '<div class="bar"><button id="lb-prev">‹ 上一張</button><span>' + (i + 1) + " / " + photos.length + '</span>' +
       '<button id="lb-next">下一張 ›</button><button id="lb-close">關閉 ✕</button></div></div>';
     document.getElementById("lb-close").addEventListener("click", closeModal);
@@ -853,7 +880,6 @@ document.addEventListener("click", function(e){
   var action = el.getAttribute("data-action");
   if(action === "retry") bootstrap();
   else if(action === "close-modal") closeModal();
-  else if(action === "change-nickname") openNicknameForm();
   else if(action === "tab"){ state.tab = el.getAttribute("data-tab"); render(); }
   else if(action === "home"){ state.view = "home"; state.board = null; render(); }
   else if(action === "open-board"){
@@ -886,7 +912,7 @@ document.addEventListener("click", function(e){
     el.disabled = true;
     api("deleteRecord", {id: r2.id}).then(function(){
       state.records = state.records.filter(function(r){ return String(r.id) !== String(r2.id); });
-      render(); toast("已刪除這筆打卡");
+      render(true); refreshAfterChange(); toast("已刪除這筆打卡");
     }).catch(function(err){ el.disabled = false; toast(err.message || "刪除失敗，請稍後再試"); });
   }
   else if(action === "photo"){
@@ -917,7 +943,7 @@ document.addEventListener("click", function(e){
     el.disabled = true;
     api("deleteResource", {id: res2.id}).then(function(){
       state.resources = state.resources.filter(function(r){ return String(r.id) !== String(res2.id); });
-      render(); toast("已刪除資源");
+      render(true); refreshAfterChange(); toast("已刪除資源");
     }).catch(function(err){ el.disabled = false; toast(err.message || "刪除失敗，請稍後再試"); });
   }
 });
