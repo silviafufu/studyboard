@@ -775,7 +775,7 @@ function commentHtml(rec){
       (Number(rec.commentWordCount) > 0 ? '<div><span class="pill cream">字數 ' + esc(rec.commentWordCount) + "</span></div>" : "") +
       (commentText ? "<p><strong>簡易評論：</strong>" + esc(commentText) + "</p>" : "") +
       (suggestionText ? "<p><strong>建議：</strong>" + esc(suggestionText) + "</p>" : "") +
-      (audioId ? '<div><strong>🔊 老師語音說明</strong><audio controls preload="none" src="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(audioId) + '"></audio></div>' : "") +
+      (audioId ? '<div><strong>🔊 老師語音說明</strong><audio controls preload="metadata" src="https://drive.usercontent.google.com/download?id=' + encodeURIComponent(audioId) + '&export=view&authuser=0" onerror="this.onerror=null;this.src=\'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(audioId) + '\'"></audio></div>' : "") +
       '<div class="row">' + (audioId ? "" : '<button class="btn small primary" data-action="play-comment" data-id="' + esc(rec.id) + '">🔊 播放語音說明</button>') +
       '<button class="btn small" data-action="edit-comment" data-id="' + esc(rec.id) + '">編輯評論</button></div></div>';
   } else {
@@ -1108,7 +1108,7 @@ function openCommentForm(rec){
 function playComment(rec){
   var audioId = parseCommentAudio(rec);
   if(audioId){
-    var audio = new Audio("https://drive.google.com/uc?export=download&id=" + encodeURIComponent(audioId));
+    var audio = new Audio("https://drive.usercontent.google.com/download?id=" + encodeURIComponent(audioId) + "&export=view&authuser=0");
     audio.play().catch(function(){ toast("語音播放失敗，請稍後再試"); });
     return;
   }
