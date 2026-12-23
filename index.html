@@ -156,6 +156,7 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:10px 18px;font-weight:900;font-size:16px;min-width:92px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;background:var(--deep);color:#fff;border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 audio{width:100%;margin-top:8px}
+.audio-play{width:100%;margin-top:8px;font-size:16px;padding:12px}
 .idiom{padding:12px 0;border-top:1px dashed var(--line)}
 .idiom:first-of-type{border-top:none}
 a{color:var(--green2);font-weight:800;word-break:break-all}
@@ -168,7 +169,7 @@ a{color:var(--green2);font-weight:800;word-break:break-all}
 <body>
 <div class="wrap" id="app"><div class="loading">載入中…</div></div>
 <div id="overlay"></div>
-<script src="config.js"></script>
+<script src="config.js?v=20261224"></script>
 <script>
 "use strict";
 /* ===== 設定與常數 ===== */
@@ -371,14 +372,15 @@ function noteWithPhotoKeys(note, keys){
   if(!uniq.length) return base;
   return (base ? base + "\n" : "") + "[[photo-keys:" + encodeURIComponent(JSON.stringify(uniq)) + "]]";
 }
-/* 作文評論語音：錄音檔 Drive id 存 suggestion 末尾隱藏標記（畫面不顯示），
+/* 作文評論語音：錄音檔同站路徑存 suggestion 末尾隱藏標記（畫面不顯示），
+   例 [[comment-audio-file:audio/comment-2026-12-24-shenghuo]]。
    有錄音就播錄音，沒有才用瀏覽器 TTS 唸完整評論。 */
 function parseCommentAudio(rec){
-  var m = String((rec && rec.suggestion) || "").match(/\[\[comment-audio:([A-Za-z0-9_-]+)\]\]/);
+  var m = String((rec && rec.suggestion) || "").match(/\[\[comment-audio-file:([A-Za-z0-9_\/-]+)\]\]/);
   return m ? m[1] : "";
 }
 function stripCommentAudio(text){
-  return String(text || "").replace(/\s*\[\[comment-audio:[A-Za-z0-9_-]+\]\]/g, "").trim();
+  return String(text || "").replace(/\s*\[\[comment-audio(?:-file)?:[A-Za-z0-9_\/-]+\]\]/g, "").trim();
 }
 /* ===== 閱讀板週結算規則（只針對閱讀板） =====
    週定義：週一～週日（例：第51週 12/14-12/20、第52週 12/21-12/27）。
@@ -530,48 +532,106 @@ function boardCardHtml(key){
     '<div class="muted" style="margin-top:6px">已打卡 ' + recs.length + " 次" + extra + "</div></button>";
 }
 
-/* Drive 音檔：iOS Safari 會擋 Drive 直連的跨站媒體（CORP same-site），
-   改用 fetch（CORS 允許）下載成 blob 再播放；頁面渲染後先載好，點播放即可播。 */
-var driveAudioCache = {};
-function driveAudioUrl(id){
-  return "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(id) + "&export=view&authuser=0";
+/* 同站音檔：mp3 以 base64 文字檔（audio/*.b64.txt）放在 GitHub Pages，
+   Service Worker（sw.js）攔截 audio/*.mp3 回 audio/mpeg 串流；
+   不支援 SW 的瀏覽器改 fetch 文字檔解碼成 blob 播放。
+   點播放才載入，避免無 src 的播放器在 iPhone 顯示「錯誤」。 */
+var siteAudioCache = {};
+var currentAudio = null;
+var currentAudioBtn = null;
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
 }
-function driveAudioHtml(id){
-  return '<audio controls preload="none" data-drive-audio="' + esc(id) + '"></audio>' +
-    '<div class="muted small" data-drive-audio-status="' + esc(id) + '">音檔載入中…</div>';
+function siteAudioHtml(base){
+  return '<button class="btn primary audio-play" data-action="play-site-audio" data-file="' + esc(base) + '">▶ 播放</button>' +
+    '<div class="muted small" data-audio-status="' + esc(base) + '"></div>';
 }
-function hydrateDriveAudio(){
-  document.querySelectorAll("audio[data-drive-audio]").forEach(function(el){
-    var id = el.getAttribute("data-drive-audio");
-    var status = document.querySelector('[data-drive-audio-status="' + id + '"]');
-    function ready(url){
-      if(el.getAttribute("src") !== url) el.src = url;
-      if(status) status.textContent = "";
-    }
-    if(driveAudioCache[id]){ ready(driveAudioCache[id]); return; }
-    fetch(driveAudioUrl(id)).then(function(r){
-      if(!r.ok) throw new Error("http " + r.status);
-      return r.blob();
-    }).then(function(blob){
-      var url = URL.createObjectURL(new Blob([blob], {type: "audio/mpeg"}));
-      driveAudioCache[id] = url;
-      ready(url);
-    }).catch(function(){
-      /* fetch 失敗時退回直連，至少部分瀏覽器能播 */
-      ready(driveAudioUrl(id));
-      if(status) status.textContent = "音檔載入較慢，請稍候再按播放";
+function loadSiteAudio(base){
+  if(siteAudioCache[base]) return Promise.resolve(siteAudioCache[base]);
+  if(navigator.serviceWorker && navigator.serviceWorker.controller){
+    siteAudioCache[base] = base + ".mp3";
+    return Promise.resolve(siteAudioCache[base]);
+  }
+  return fetch(base + ".b64.txt").then(function(r){
+    if(!r.ok) throw new Error("http " + r.status);
+    return r.text();
+  }).then(function(text){
+    var bin = atob(text.replace(/\s/g, ""));
+    var bytes = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([bytes], {type: "audio/mpeg"}));
+    siteAudioCache[base] = url;
+    return url;
+  });
+}
+function fmtTime(sec){
+  if(!isFinite(sec)) return "--:--";
+  var m = Math.floor(sec / 60), s2 = Math.floor(sec % 60);
+  return m + ":" + (s2 < 10 ? "0" : "") + s2;
+}
+function playSiteAudio(base, btn){
+  var status = document.querySelector('[data-audio-status="' + base + '"]');
+  if(currentAudio && currentAudioBtn === btn && !currentAudio.paused){
+    currentAudio.pause();
+    btn.textContent = "▶ 繼續播放";
+    return;
+  }
+  if(currentAudio && currentAudioBtn === btn && currentAudio.src){
+    currentAudio.play().catch(function(){ toast("語音播放失敗，請稍後再試"); });
+    btn.textContent = "⏸ 暫停";
+    return;
+  }
+  if(currentAudio){ currentAudio.pause(); if(currentAudioBtn) currentAudioBtn.textContent = "▶ 播放"; }
+  btn.disabled = true;
+  btn.textContent = "音檔載入中…";
+  loadSiteAudio(base).then(function(url){
+    var audio = new Audio(url);
+    currentAudio = audio;
+    currentAudioBtn = btn;
+    audio.addEventListener("timeupdate", function(){
+      if(status) status.textContent = fmtTime(audio.currentTime) + " / " + fmtTime(audio.duration);
     });
+    audio.addEventListener("ended", function(){
+      btn.textContent = "▶ 再播一次";
+      if(status) status.textContent = "";
+    });
+    audio.addEventListener("error", function(){
+      /* SW 串流失敗時改走 blob 解碼備援 */
+      if(url.indexOf(".mp3") >= 0 && !audio.dataset.retried){
+        audio.dataset.retried = "1";
+        delete siteAudioCache[base];
+        if(navigator.serviceWorker) siteAudioCache[base] = null;
+        fetch(base + ".b64.txt").then(function(r){ return r.text(); }).then(function(text){
+          var bin = atob(text.replace(/\s/g, ""));
+          var bytes = new Uint8Array(bin.length);
+          for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var blobUrl = URL.createObjectURL(new Blob([bytes], {type: "audio/mpeg"}));
+          siteAudioCache[base] = blobUrl;
+          audio.src = blobUrl;
+          return audio.play();
+        }).then(function(){ btn.textContent = "⏸ 暫停"; })
+          .catch(function(){ btn.textContent = "▶ 播放"; toast("語音播放失敗，請稍後再試"); });
+        return;
+      }
+      btn.textContent = "▶ 播放";
+      toast("語音播放失敗，請稍後再試");
+    });
+    return audio.play();
+  }).then(function(){
+    btn.disabled = false;
+    btn.textContent = "⏸ 暫停";
+  }).catch(function(){
+    btn.disabled = false;
+    btn.textContent = "▶ 播放";
+    toast("音檔載入失敗，請檢查網路後再試");
   });
 }
 function resourcesHtml(){
   var idioms = state.idioms.slice().sort(function(a,b){ return String(b.date) < String(a.date) ? -1 : 1; });
   var idiomHtml = idioms.length ? idioms.map(function(it){
-    /* Drive export=download 回 attachment，iOS 播放器顯示「錯誤」。
-       改用 usercontent 直連 export=view（inline、audio/mpeg、支援 Range），
-       載入失敗時備援 drive.google.com/uc?export=view。 */
     return '<div class="idiom"><div class="row between"><strong>' + esc(it.title || "成語小故事") + '</strong>' +
       '<span class="pill cream">' + esc(it.date || "") + "</span></div>" +
-      (it.driveId ? driveAudioHtml(it.driveId) :
+      (it.file ? siteAudioHtml(it.file) :
         (safeUrl(it.url) ? '<audio controls preload="none" src="' + esc(safeUrl(it.url)) + '"></audio>' : '<div class="muted small">音檔尚未提供</div>')) +
       "</div>";
   }).join("") : '<div class="empty">還沒有成語音檔，敬請期待 🎧</div>';
@@ -814,7 +874,7 @@ function commentHtml(rec){
       (Number(rec.commentWordCount) > 0 ? '<div><span class="pill cream">字數 ' + esc(rec.commentWordCount) + "</span></div>" : "") +
       (commentText ? "<p><strong>簡易評論：</strong>" + esc(commentText) + "</p>" : "") +
       (suggestionText ? "<p><strong>建議：</strong>" + esc(suggestionText) + "</p>" : "") +
-      (audioId ? '<div><strong>🔊 老師語音說明</strong>' + driveAudioHtml(audioId) + '</div>' : "") +
+      (audioId ? '<div><strong>🔊 老師語音說明</strong>' + siteAudioHtml(audioId) + '</div>' : "") +
       '<div class="row">' + (audioId ? "" : '<button class="btn small primary" data-action="play-comment" data-id="' + esc(rec.id) + '">🔊 播放語音說明</button>') +
       '<button class="btn small" data-action="edit-comment" data-id="' + esc(rec.id) + '">編輯評論</button></div></div>';
   } else {
@@ -1145,13 +1205,6 @@ function openCommentForm(rec){
   });
 }
 function playComment(rec){
-  var audioId = parseCommentAudio(rec);
-  if(audioId){
-    var playUrl = driveAudioCache[audioId] || driveAudioUrl(audioId);
-    var audio = new Audio(playUrl);
-    audio.play().catch(function(){ toast("語音播放失敗，請稍後再試"); });
-    return;
-  }
   if(!("speechSynthesis" in window)){ toast("這個瀏覽器不支援朗讀"); return; }
   var parts = [];
   if(Number(rec.commentWordCount) > 0) parts.push("字數 " + rec.commentWordCount + " 字。");
@@ -1270,7 +1323,6 @@ function render(keepScroll){
   }
   if(state.view === "board") renderBoard(state.board);
   else renderHome();
-  hydrateDriveAudio();
   if(!keepScroll) window.scrollTo(0, 0);
 }
 
@@ -1332,6 +1384,7 @@ document.addEventListener("click", function(e){
     var r5 = findRecord(el.getAttribute("data-id"));
     if(r5) playComment(r5);
   }
+  else if(action === "play-site-audio") playSiteAudio(el.getAttribute("data-file"), el);
   else if(action === "add-resource") openResourceForm(null);
   else if(action === "edit-resource"){
     var res = state.resources.find(function(r){ return String(r.id) === String(el.getAttribute("data-id")); });
