@@ -4,6 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>5樓雞娃虎媽</title>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://drive.google.com">
+<link rel="dns-prefetch" href="https://drive.google.com">
+<script src="config.js?v=20261224"></script>
+<script>
+/* 提早向後端要資料，和頁面下載/解析平行進行，首屏不用等 bootstrap */
+window.__sbBootstrap = null;
+try{
+  var __api = ((window.STUDYBOARD_CONFIG || {}).apiUrl || "").trim();
+  if(__api){
+    window.__sbBootstrap = fetch(__api, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"bootstrap"})})
+      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); });
+    window.__sbBootstrap.catch(function(){});
+  }
+}catch(e){}
+</script>
 <style>
 :root{
   --bg:#faf7f0; --ink:#24382c; --deep:#173d2a; --muted:#7c8779;
@@ -167,12 +183,14 @@ a{color:var(--green2);font-weight:800;word-break:break-all}
 .member-row{display:flex;gap:8px;align-items:center;margin:10px 0}
 .member-row input{margin-top:0}
 .loading{text-align:center;padding:60px 0;font-weight:900;font-size:18px}
+.skel{border-radius:14px;background:linear-gradient(100deg,#efe9dc 40%,#f7f2e7 50%,#efe9dc 60%);background-size:200% 100%;animation:skel 1.2s infinite}
+@keyframes skel{to{background-position:-200% 0}}
+.load-note{text-align:center;color:var(--muted);font-weight:700;font-size:14px;margin:10px 0}
 </style>
 </head>
 <body>
-<div class="wrap" id="app"><div class="loading">載入中…</div></div>
+<div class="wrap" id="app"><span class="pill">LEARNING BOARD</span><h1>5樓雞娃虎媽</h1><p class="muted" style="margin:4px 0">打卡、找書單、看戰報，都從這裡開始。</p><div class="load-note">⏳ 打卡資料載入中…</div><div class="skel" style="height:104px;margin:14px 0"></div><div class="skel" style="height:104px;margin:14px 0"></div><div class="skel" style="height:104px;margin:14px 0"></div></div>
 <div id="overlay"></div>
-<script src="config.js?v=20261224"></script>
 <script>
 "use strict";
 /* ===== 設定與常數 ===== */
@@ -195,7 +213,7 @@ var state = {
   view: "home", board: null, tab: "daily",
   weekStart: null, filter: "all",
   expanded: {}, expandedComment: {},
-  loading: true, loadError: ""
+  loading: true, loadError: "", dataReady: false, fromCache: false
 };
 
 /* ===== 小工具 ===== */
@@ -218,7 +236,7 @@ function photoId(p){
 }
 function photoThumbUrl(p){
   var id = photoId(p);
-  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w800";
+  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w400";
   return safeUrl(p && p.thumb);
 }
 function photoFullUrl(p){
@@ -296,6 +314,16 @@ function fmtDateTime(v){
 /* ===== API ===== */
 function api(action, payload){
   if(!API_URL) return Promise.reject(new Error("後端尚未設定，暫時無法送出"));
+  if(action === "bootstrap" && window.__sbBootstrap){
+    var pre = window.__sbBootstrap; window.__sbBootstrap = null;
+    return pre.then(function(json){
+      if(!json || json.ok !== true) throw new Error((json && json.error) || "發生錯誤，請稍後再試");
+      return json.data;
+    }).catch(function(err){
+      if(err instanceof TypeError) throw new Error("連不上後端，請檢查網路後再試");
+      throw err;
+    });
+  }
   var body = Object.assign({action: action}, payload || {});
   return fetch(API_URL, {
     method: "POST",
@@ -312,20 +340,36 @@ function api(action, payload){
     throw err;
   });
 }
+var CACHE_KEY = "studyboard-cache-v1";
+function loadCache(){
+  try{
+    var raw = localStorage.getItem(CACHE_KEY);
+    if(!raw) return;
+    var d = JSON.parse(raw);
+    if(Array.isArray(d.members) && d.members.length) state.members = d.members;
+    if(Array.isArray(d.records)) state.records = d.records;
+    if(Array.isArray(d.resources)) state.resources = d.resources;
+    state.fromCache = true;
+  }catch(e){}
+}
+function saveCache(){
+  try{ localStorage.setItem(CACHE_KEY, JSON.stringify({members: state.members, records: state.records, resources: state.resources})); }catch(e){}
+}
 function fetchData(showLoading){
-  if(showLoading){ state.loading = true; state.loadError = ""; render(); }
-  if(!API_URL){ state.loading = false; render(); return Promise.resolve(); }
+  if(showLoading){ state.loading = true; state.loadError = ""; render(true); }
+  if(!API_URL){ state.loading = false; render(true); return Promise.resolve(); }
   return api("bootstrap", {}).then(function(data){
     data = data || {};
     if(Array.isArray(data.members) && data.members.length) state.members = data.members;
     state.records = Array.isArray(data.records) ? data.records : [];
     state.resources = Array.isArray(data.resources) ? data.resources : [];
     if(Array.isArray(data.idioms) && data.idioms.length) state.idioms = data.idioms;
-    state.loading = false; state.loadError = "";
+    state.loading = false; state.loadError = ""; state.dataReady = true; state.fromCache = false;
+    saveCache();
     render(true); /* 保留目前看板與捲動位置，資料直接更新在畫面上 */
   }).catch(function(err){
     state.loading = false;
-    if(showLoading){ state.loadError = err.message || "載入失敗"; render(); }
+    if(showLoading){ state.loadError = err.message || "載入失敗"; render(true); }
   });
 }
 function bootstrap(){ fetchData(true); }
@@ -462,6 +506,7 @@ function findRecord(id){ return state.records.find(function(r){ return String(r.
 function backendBanner(){
   var html = "";
   if(!API_URL) html += '<div class="banner">⚠️ 後端尚未設定，目前先顯示版面與預設成員，打卡功能暫時無法送出。</div>';
+  if(state.loading && !state.dataReady) html += '<div class="load-note">⏳ ' + (state.fromCache ? "顯示上次資料，更新中…" : "打卡資料載入中…") + "</div>";
   if(state.loadError) html += '<div class="banner error">😢 載入失敗：' + esc(state.loadError) +
     ' <button class="btn small" data-action="retry">重新載入</button></div>';
   return html;
@@ -472,7 +517,7 @@ function thumbsHtml(rec){
   return '<div class="thumbs">' + photos.map(function(p, i){
     var src = photoThumbUrl(p);
     if(!src) return "";
-    return imgTag(src, photoFallbackUrl(p), 'alt="打卡照片" loading="lazy" data-action="photo" data-id="' + esc(rec.id) + '" data-idx="' + i + '"');
+    return imgTag(src, photoFallbackUrl(p), 'alt="打卡照片" loading="lazy" decoding="async" data-action="photo" data-id="' + esc(rec.id) + '" data-idx="' + i + '"');
   }).join("") + "</div>";
 }
 
@@ -532,7 +577,7 @@ function boardCardHtml(key){
     '<span class="pill">' + b.emoji + " 一起來打卡</span>" +
     '<div class="title">' + esc(b.name) + "</div>" +
     (b.desc ? '<div class="muted">' + esc(b.desc) + "</div>" : "") +
-    '<div class="muted" style="margin-top:6px">已打卡 ' + recs.length + " 次" + extra + "</div></button>";
+    '<div class="muted" style="margin-top:6px">' + (state.loading && !state.fromCache ? "載入中…" : "已打卡 " + recs.length + " 次" + extra) + "</div></button>";
 }
 
 /* 同站音檔：mp3 以 base64 文字檔（audio/*.b64.txt）放在 GitHub Pages，
@@ -543,7 +588,9 @@ var siteAudioCache = {};
 var currentAudio = null;
 var currentAudioBtn = null;
 if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js").catch(function(){});
+  var registerSW = function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); };
+  if(document.readyState === "complete") setTimeout(registerSW, 800);
+  else window.addEventListener("load", function(){ setTimeout(registerSW, 800); });
 }
 function siteAudioHtml(base){
   return '<button class="btn primary audio-play" data-action="play-site-audio" data-file="' + esc(base) + '">▶ 播放</button>' +
@@ -688,9 +735,11 @@ function renderHome(){
     "</div>" + tabContent +
     '<div class="card pink"><span class="pill yellow">每月戰報</span>' +
     "<h2 style=\"margin-top:8px\">" + p[0] + " 年 " + (+p[1]) + " 月戰報</h2>" +
-    '<div class="muted">本月共打卡 ' + s.total + " 次・閱讀 " + s.readingPages + " 篇・參與 " + s.people + " 人</div>" +
-     '<div class="stats-grid">' + statCells + "</div>" +
-    '<div class="monthly-table">' + monthlyRows + "</div>" +
+    (state.loading && !state.fromCache
+      ? '<div class="skel" style="height:120px;margin-top:10px"></div>'
+      : '<div class="muted">本月共打卡 ' + s.total + " 次・閱讀 " + s.readingPages + " 篇・參與 " + s.people + " 人</div>" +
+        '<div class="stats-grid">' + statCells + "</div>" +
+        '<div class="monthly-table">' + monthlyRows + "</div>") +
     '<p><button class="btn primary block" data-action="copy-monthly">📋 複製本月戰報</button></p></div>';
 }
 
@@ -1451,10 +1500,6 @@ function openLightbox(rec, idx){
 
 /* ===== 主渲染與事件 ===== */
 function render(keepScroll){
-  if(state.loading){
-    document.getElementById("app").innerHTML = '<div class="loading">載入中…</div>';
-    return;
-  }
   if(state.view === "board") renderBoard(state.board);
   else renderHome();
   if(!keepScroll) window.scrollTo(0, 0);
@@ -1464,6 +1509,8 @@ document.addEventListener("click", function(e){
   var el = e.target.closest("[data-action]");
   if(!el) return;
   var action = el.getAttribute("data-action");
+  var needsData = ["add-record","edit-record","delete-record","edit-comment","member-manage","add-resource","edit-resource","delete-resource","copy-monthly","copy-weekly","copy-overview"];
+  if(!state.dataReady && needsData.indexOf(action) >= 0){ toast("資料還在載入，請稍等幾秒再打卡 ⏳"); return; }
   if(action === "retry") bootstrap();
   else if(action === "close-modal") closeModal();
   else if(action === "tab"){ state.tab = el.getAttribute("data-tab"); render(); }
@@ -1540,6 +1587,8 @@ document.addEventListener("keydown", function(e){
 });
 
 state.weekStart = mondayOf(todayTW());
+loadCache();
+render();
 bootstrap();
 </script>
 </body>
