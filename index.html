@@ -120,8 +120,10 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 /* ===== 成員卡 ===== */
 .member-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
 .avatar{width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:var(--deep)}
-.member-name{font-size:19px;font-weight:900;color:var(--deep);word-break:break-all}
-.done-tag{background:var(--lime);color:var(--deep);border-radius:14px;padding:9px 14px;font-weight:900;font-size:17px;white-space:nowrap}
+.member-name{font-size:16px;font-weight:900;color:var(--deep);word-break:break-all}
+.done-tag{background:var(--lime);color:var(--deep);border-radius:12px;padding:7px 11px;font-weight:900;font-size:14px;white-space:nowrap}
+.checkin-btn.closed{background:#eee;color:#999}
+.dup-badge{display:inline-block;background:#f8d7d7;color:#a33;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900;margin-top:4px}
 .checkin-btn{background:#efece4;color:var(--deep);border:none;border-radius:14px;padding:11px 16px;font-weight:800;font-size:16px;white-space:nowrap}
 .member-meta{margin-top:8px;color:var(--ink)}
 .member-meta .recent{color:var(--muted)}
@@ -344,6 +346,24 @@ function boardRecords(board){
     });
 }
 function boardGoal(board){ return BOARDS[board].goal || 1; }
+/* 照片雜湊標記：新打卡把照片內容雜湊存進 note 末尾標記（畫面不顯示），
+   之後同成員再上傳同一張照片即可比對擋下。歷史紀錄無標記者無法比對內容。 */
+function parsePhotoKeys(note){
+  var m = String(note || "").match(/\[\[photo-keys:([^\]]+)\]\]/);
+  if(!m) return [];
+  try { var arr = JSON.parse(decodeURIComponent(m[1])); return Array.isArray(arr) ? arr : []; }
+  catch(e){ return []; }
+}
+function stripPhotoKeys(note){
+  return String(note || "").replace(/\s*\[\[photo-keys:[^\]]+\]\]/g, "").trim();
+}
+function noteWithPhotoKeys(note, keys){
+  var base = stripPhotoKeys(note);
+  var uniq = [];
+  (keys || []).forEach(function(k){ if(k && uniq.indexOf(k) < 0) uniq.push(k); });
+  if(!uniq.length) return base;
+  return (base ? base + "\n" : "") + "[[photo-keys:" + encodeURIComponent(JSON.stringify(uniq)) + "]]";
+}
 /* ===== 閱讀板週結算規則（只針對閱讀板） =====
    週定義：週一～週日（例：第51週 12/14-12/20、第52週 12/21-12/27）。
    紀錄歸屬週由目前檢視週決定：date 欄存該週內日期作歸屬錨點，
@@ -572,7 +592,7 @@ function weeklyReportText(board){
   var missingLabel = phase === "ontime" ? "待加油" : "未交";
   return [b.emoji + " " + b.displayName + "戰報",
     wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we),
-    "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59（補交列入下週結算）",
+    "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59（補交列入下週結算）" + (phase === "final" ? "・本週已關閉" : ""),
     "本週全群共 " + total + " 篇",
     "✅ 準時 " + lists.ontime.length + " 位：" + (lists.ontime.join("、") || "尚無"),
     "🕐 補交 " + lists.makeup.length + " 位：" + (lists.makeup.join("、") || "尚無"),
@@ -590,7 +610,7 @@ function recordItemHtml(board, r){
     esc(fmtDateTime(r.createdAt || r.date)) +
     (board === "reading" ? "・" + (Number(r.count) || 0) + " 篇" : "") + timingChip + "</div>" +
     (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
-    (r.note ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(r.note) + "</div>" : "") +
+    (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
     thumbsHtml(r) +
     '<div class="row"><button class="btn small" data-action="edit-record" data-id="' + esc(r.id) + '">編輯這筆</button>' +
     '<button class="btn small danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除這筆</button></div>' +
@@ -609,7 +629,7 @@ function detailRecordHtml(board, r){
     '<div class="uploader">上傳者：' + esc(r.member || "") + "</div>" +
     '<div class="time">' + esc(fmtDateTime(r.createdAt || r.date)) + "</div>" +
     (r.title ? '<div class="title-band">' + esc(b.titleLabel || "題目") + "：" + esc(r.title) + "</div>" : "") +
-    (r.note ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(r.note) + "</div>" : "") +
+    (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
     thumbsHtml(r) + commentHtml(r) +
     '<div class="row" style="margin-top:12px"><button class="btn" data-action="edit-record" data-id="' + esc(r.id) + '">編輯打卡</button>' +
     '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除打卡</button></div></div>';
@@ -668,7 +688,9 @@ function renderBoard(board){
       recHtml = x.recs.length
         ? x.recs.map(function(r){ return recordItemHtml(board, r); }).join("")
         : '<div class="empty">本週還沒有紀錄</div>';
-      recHtml += '<p><button class="btn primary block" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">＋ 新增打卡</button></p>';
+      recHtml += phase === "final"
+        ? '<p class="muted small" style="text-align:center;font-weight:800">🔒 本週已關閉</p>'
+        : '<p><button class="btn primary block" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">＋ 新增打卡</button></p>';
     }
     return '<div class="member-card"><div class="row">' +
       '<div class="avatar" style="background:' + AVATAR_COLORS[x.idx % AVATAR_COLORS.length] + '">' +
@@ -677,7 +699,9 @@ function renderBoard(board){
       (x.done
         ? '<span class="done-tag">✅ ' + b.doneVerb + "・" + x.count + " " + b.unit +
           '<span class="status-chip ' + x.status + '">' + (x.status === "ontime" ? "準時" : "補交") + "</span></span>"
-        : '<button class="checkin-btn" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">點我打卡</button>') +
+        : phase === "final"
+          ? '<button class="checkin-btn closed" disabled>🔒 本週已關閉</button>'
+          : '<button class="checkin-btn" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">點我打卡</button>') +
       "</div>" +
       '<div class="member-meta">🔥 連勝 ' + x.streak + " 週" +
       (!x.done ? "・已讀 " + x.count + "/" + goal + " 篇" +
@@ -710,7 +734,7 @@ function renderBoard(board){
     '<div class="settle-line">' +
       (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59・補交至 " + md(dl.makeup) + " 23:59"
         : phase === "makeup" ? "週二結算完成・補交至 " + md(dl.makeup) + " 23:59（列入下週結算）"
-        : "已結算・補交截止 " + md(dl.makeup)) +
+        : "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59") +
     "</div></div>" + memberCards +
     '<div class="fixed-bar"><div class="inner">' +
     '<button class="btn" data-action="copy-weekly">一鍵複製群組戰報</button>' +
@@ -793,9 +817,12 @@ function fetchExistingPhoto(photo){
   });
 }
 
-/* ===== 照片防呆：重複照片排除 =====
+/* ===== 照片防呆：同張照片不可完成打卡 =====
    以檔案內容 SHA-256 比對（改檔名也抓得到）；不支援時退回檔名+大小+修改時間。
-   後端照片只回 id、沒有檔名/雜湊，無法可靠比對歷史上傳，改以同成員同題目提醒防重複送出。 */
+   同次上傳重複：標示重複、送出時擋下，必須移除重複那張才能打卡。
+   歷史比對：新打卡把照片雜湊存進 note 標記（見 parsePhotoKeys），
+   同成員已上傳過同一張（有標記的紀錄）會擋下；舊紀錄無標記無法比對內容，
+   仍以同成員同題目確認提醒。 */
 function photoFileKey(file){
   var fallback = "meta:" + (file.name || "") + "|" + (file.size || 0) + "|" + (file.lastModified || 0);
   if(!(window.crypto && crypto.subtle && file.arrayBuffer)) return Promise.resolve(fallback);
@@ -808,17 +835,27 @@ function photoFileKey(file){
   }).catch(function(){ return fallback; });
 }
 function addSelectedFiles(existing, incoming){
-  var files = existing.slice(), keys = {}, duplicates = 0;
-  var chain = Promise.all(files.map(photoFileKey)).then(function(ks){
-    ks.forEach(function(k){ keys[k] = true; });
-  });
+  /* existing/incoming 皆為 {file, key}；重複的不排除，標記 dup 讓送出時擋下 */
+  var items = existing.slice(), keys = {}, duplicates = 0;
+  items.forEach(function(it){ keys[it.key] = true; });
+  var chain = Promise.resolve();
   incoming.forEach(function(f){
     chain = chain.then(function(){ return photoFileKey(f); }).then(function(k){
-      if(keys[k]) duplicates++;
-      else { keys[k] = true; files.push(f); }
+      var dup = !!keys[k];
+      if(dup) duplicates++; else keys[k] = true;
+      items.push({file: f, key: k, dup: dup});
     });
   });
-  return chain.then(function(){ return {files: files, duplicates: duplicates}; });
+  return chain.then(function(){ return {items: items, duplicates: duplicates}; });
+}
+function memberPhotoKeys(member, excludeId){
+  var set = {};
+  state.records.forEach(function(r){
+    if(r.member !== member) return;
+    if(excludeId && String(r.id) === String(excludeId)) return;
+    parsePhotoKeys(r.note).forEach(function(k){ set[k] = true; });
+  });
+  return set;
 }
 
 /* ===== 新增／編輯打卡表單 ===== */
@@ -832,6 +869,10 @@ function openRecordForm(board, presetMember, rec){
      不選日期，送出當下自動記錄日期時間（createdAt 由後端寫入）。 */
   var viewWeek = board === "reading"
     ? (isEdit ? mondayOf(rec.date) : (state.weekStart || mondayOf(todayTW()))) : null;
+  if(board === "reading" && !isEdit && readingPhase(viewWeek) === "final"){
+    toast("🔒 本週已關閉（補交截止 " + md(readingDeadlines(viewWeek).makeup) + " 23:59），不能再打卡");
+    return;
+  }
 
   var fields = '<label>上傳者<select id="f-member">' + memberOptions(defaultMember) + "</select></label>";
   if(board === "reading"){
@@ -839,11 +880,11 @@ function openRecordForm(board, presetMember, rec){
     fields += '<p class="muted small">計入第 ' + wk.week + " 週 " + md(viewWeek) + " - " + md(addDays(viewWeek, 6)) + "・" +
       (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59。"
         : phase === "makeup" ? "本週準時截止已過，現在送出算補交（補交到 " + md(dl.makeup) + " 23:59，列入下週結算）。"
-        : "本週補交期已過（" + md(dl.makeup) + " 截止），現在送出不列入本週結算。") + "</p>";
+        : "🔒 本週已關閉（補交截止 " + md(dl.makeup) + " 23:59），不能再打卡。") + "</p>";
   }
   if(board === "reading"){
     fields += '<label>篇名 <span class="hint">（算 1 篇時必填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀了哪一篇？"></label>' +
-      '<label>一句心得 <span class="hint">（選填）</span><input type="text" id="f-note" value="' + esc(isEdit ? rec.note : "") + '" placeholder="用一句話說說感想"></label>' +
+      '<label>一句心得 <span class="hint">（選填）</span><input type="text" id="f-note" value="' + esc(isEdit ? stripPhotoKeys(rec.note) : "") + '" placeholder="用一句話說說感想"></label>' +
       '<label>這筆算幾篇？<input type="number" id="f-count" min="1" step="1" value="' + esc(isEdit ? (Number(rec.count) || 1) : 1) + '"></label>' +
       '<p class="muted small">算 2 篇以上時，照片張數必須和篇數一樣多喔。</p>';
   } else if(board === "composition"){
@@ -892,8 +933,9 @@ function openRecordForm(board, presetMember, rec){
   var selectedFiles = [], hashingPhotos = false;
   function drawNewPhotos(){
     var box = document.getElementById("new-photo-preview");
-    box.innerHTML = selectedFiles.map(function(f, i){
-      return '<figure><img src="' + URL.createObjectURL(f) + '" alt="新照片預覽">' +
+    box.innerHTML = selectedFiles.map(function(it, i){
+      return '<figure><img src="' + URL.createObjectURL(it.file) + '" alt="新照片預覽">' +
+        (it.dup ? '<br><span class="dup-badge">⚠️ 重複照片</span>' : "") +
         '<br><button type="button" class="btn small danger" data-remove-new="' + i + '">移除</button></figure>';
     }).join("");
     box.querySelectorAll("[data-remove-new]").forEach(function(btn){
@@ -909,10 +951,10 @@ function openRecordForm(board, presetMember, rec){
     if(!incoming.length) return;
     hashingPhotos = true;
     addSelectedFiles(selectedFiles, incoming).then(function(result){
-      selectedFiles = result.files;
+      selectedFiles = result.items;
       hashingPhotos = false;
       drawNewPhotos();
-      if(result.duplicates) toast("已排除重複照片 " + result.duplicates + " 張 🚫");
+      if(result.duplicates) toast("有 " + result.duplicates + " 張重複照片，請移除重複的那張，否則不能完成打卡 🚫");
     }).catch(function(){
       hashingPhotos = false;
       toast("照片讀取失敗，請重新選擇");
@@ -926,7 +968,7 @@ function openRecordForm(board, presetMember, rec){
     if(!member){ toast("請選擇上傳者"); return; }
     var title = (document.getElementById("f-title") || {}).value || "";
     var noteEl = document.getElementById("f-note");
-    var note = noteEl ? noteEl.value.trim() : (isEdit ? (rec.note || "") : "");
+    var note = noteEl ? noteEl.value.trim() : (isEdit ? stripPhotoKeys(rec.note) : "");
     title = title.trim();
     /* 不選日期：新打卡以送出當下為準。非閱讀板 date＝今天；
        閱讀板 date＝歸屬週（目前檢視週）內錨點，實際送出時間由後端 createdAt 記錄。
@@ -943,8 +985,18 @@ function openRecordForm(board, presetMember, rec){
     }
     if(board !== "reading" && !title){ toast("請填寫題目／簡述／書名"); return; }
 
+    if(board === "reading" && !isEdit && readingPhase(viewWeek) === "final"){
+      toast("🔒 本週已關閉，不能再打卡"); return;
+    }
     if(hashingPhotos){ toast("照片檢查中，請稍等一下"); return; }
-    var files = selectedFiles.slice();
+    if(selectedFiles.some(function(it){ return it.dup; })){
+      toast("有重複照片，請移除重複的那張再送出，否則不能完成打卡 🚫"); return;
+    }
+    var historyKeys = memberPhotoKeys(member, isEdit ? rec.id : null);
+    if(selectedFiles.some(function(it){ return historyKeys[it.key]; })){
+      toast(member + " 已經上傳過同一張照片了，不能重複打卡 🚫"); return;
+    }
+    var files = selectedFiles.map(function(it){ return it.file; });
     var replaceAllEl = document.getElementById("f-replace-all");
     var replaceAll = !!(replaceAllEl && replaceAllEl.checked);
     var willReplace = isEdit && (photosTouched || files.length > 0);
@@ -980,11 +1032,15 @@ function openRecordForm(board, presetMember, rec){
         seenData[ph.data] = true;
       });
       if(dupPhoto) throw new Error("偵測到重複照片，請移除重複的那張再送出 🚫");
+      var newKeys = selectedFiles.map(function(it){ return it.key; });
       if(!isEdit){
-        return api("addRecord", {board: board, member: member, date: date, title: title, note: note, count: count, photos: photos});
+        return api("addRecord", {board: board, member: member, date: date, title: title,
+          note: noteWithPhotoKeys(note, newKeys), count: count, photos: photos});
       }
+      var keptKeys = (willReplace && replaceAll) ? [] : parsePhotoKeys(rec.note);
       return api("updateRecord", {
-        id: rec.id, member: member, date: date, title: title, note: note, count: count,
+        id: rec.id, member: member, date: date, title: title,
+        note: noteWithPhotoKeys(note, keptKeys.concat(newKeys)), count: count,
         photos: willReplace ? photos : [], replacePhotos: !!willReplace
       });
     }).then(function(saved){
