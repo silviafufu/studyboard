@@ -55,7 +55,7 @@ h3{font-size:18px;margin:0 0 6px;font-weight:900}
 .monthly-row .num-col.zero{color:#b7bcae;font-weight:600}
 .stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .stat .num{font-size:24px;font-weight:900}
-input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{width:100%;border:1px solid #d8d2c4;border-radius:14px;padding:10px 12px;background:#fff;margin-top:4px}
+input[type=text],input[type=number],input[type=url],select,textarea{width:100%;border:1px solid #d8d2c4;border-radius:14px;padding:10px 12px;background:#fff;margin-top:4px}
 textarea{min-height:84px;resize:vertical}
 label{display:block;font-weight:800;margin:14px 0 0}
 label .hint{font-weight:400;color:var(--muted);font-size:13px}
@@ -346,7 +346,8 @@ function boardRecords(board){
 function boardGoal(board){ return BOARDS[board].goal || 1; }
 /* ===== 閱讀板週結算規則（只針對閱讀板） =====
    週定義：週一～週日（例：第51週 12/14-12/20、第52週 12/21-12/27）。
-   紀錄歸屬週由紀錄日期決定（打卡表單帶入目前檢視週）。
+   紀錄歸屬週由目前檢視週決定：date 欄存該週內日期作歸屬錨點，
+   createdAt 存實際送出日期時間（準時/補交依 createdAt 判斷、畫面顯示 createdAt）。
    準時繳交：送出時間到該週下一個週一 23:59 為止（第51週到 12/21 23:59），週二結算。
    補交期：之後到再下一個週一 23:59（第51週補交到 12/28 23:59），
            補交期內繳的算補交、列入下週結算。
@@ -389,7 +390,7 @@ function readingWeekStats(member, weekStart){
   return {recs: recs, onTime: onTime, makeup: makeup, late: late, count: effective,
           done: effective >= goal, status: status, last: last};
 }
-function readingDefaultDate(weekStart, today){
+function readingAttributionDate(weekStart, today){
   var end = addDays(weekStart, 6);
   if(today < weekStart) return weekStart;
   if(today > end) return end;
@@ -827,25 +828,18 @@ function openRecordForm(board, presetMember, rec){
   var keptPhotos = isEdit && Array.isArray(rec.photos) ? rec.photos.slice() : [];
   var photosTouched = false;
   var defaultMember = presetMember || (isEdit ? rec.member : "");
-  var today = todayTW();
-  /* 閱讀板：表單帶入目前檢視週，移到哪一週打卡就計入該週 */
+  /* 閱讀板：歸屬週＝目前檢視週，移到哪一週打卡就計入該週；
+     不選日期，送出當下自動記錄日期時間（createdAt 由後端寫入）。 */
   var viewWeek = board === "reading"
-    ? (isEdit ? mondayOf(rec.date) : (state.weekStart || mondayOf(today))) : null;
-  var readingDate = board === "reading"
-    ? (isEdit ? rec.date : readingDefaultDate(viewWeek, today)) : today;
+    ? (isEdit ? mondayOf(rec.date) : (state.weekStart || mondayOf(todayTW()))) : null;
 
   var fields = '<label>上傳者<select id="f-member">' + memberOptions(defaultMember) + "</select></label>";
   if(board === "reading"){
     var wk = isoWeek(viewWeek), dl = readingDeadlines(viewWeek), phase = readingPhase(viewWeek);
-    fields += '<label>日期 <span class="hint">（計入第 ' + wk.week + " 週 " + md(viewWeek) + " - " + md(addDays(viewWeek, 6)) + '）</span>' +
-      '<input type="date" id="f-date" value="' + esc(readingDate) + '"' +
-      (isEdit ? "" : ' min="' + viewWeek + '" max="' + addDays(viewWeek, 6) + '"') + "></label>" +
-      '<p class="muted small">' +
+    fields += '<p class="muted small">計入第 ' + wk.week + " 週 " + md(viewWeek) + " - " + md(addDays(viewWeek, 6)) + "・" +
       (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59。"
         : phase === "makeup" ? "本週準時截止已過，現在送出算補交（補交到 " + md(dl.makeup) + " 23:59，列入下週結算）。"
         : "本週補交期已過（" + md(dl.makeup) + " 截止），現在送出不列入本週結算。") + "</p>";
-  } else if(board === "composition" || board.indexOf("Finished") > 0){
-    fields += '<label>日期<input type="date" id="f-date" value="' + esc(isEdit ? rec.date : today) + '"></label>';
   }
   if(board === "reading"){
     fields += '<label>篇名 <span class="hint">（算 1 篇時必填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀了哪一篇？"></label>' +
@@ -934,9 +928,13 @@ function openRecordForm(board, presetMember, rec){
     var noteEl = document.getElementById("f-note");
     var note = noteEl ? noteEl.value.trim() : (isEdit ? (rec.note || "") : "");
     title = title.trim();
-    var date = isEdit ? rec.date : today;
-    var dateEl = document.getElementById("f-date");
-    if(dateEl && dateEl.value) date = dateEl.value;
+    /* 不選日期：新打卡以送出當下為準。非閱讀板 date＝今天；
+       閱讀板 date＝歸屬週（目前檢視週）內錨點，實際送出時間由後端 createdAt 記錄。
+       編輯保留原紀錄 date／createdAt，不改時間與歸屬週。 */
+    var submitToday = todayTW();
+    var date = isEdit ? rec.date
+      : board === "reading" ? readingAttributionDate(viewWeek, submitToday)
+      : submitToday;
     var count = 1;
     if(board === "reading"){
       count = parseInt(document.getElementById("f-count").value, 10);
@@ -965,7 +963,7 @@ function openRecordForm(board, presetMember, rec){
       var dupTitle = state.records.some(function(r){
         return r.board === board && r.member === member &&
           String(r.title || "").trim() === title &&
-          (board !== "reading" || mondayOf(r.date) === mondayOf(date));
+          (board !== "reading" || mondayOf(r.date) === viewWeek);
       });
       if(dupTitle && !confirm(member + " 在這個看板已經有一筆「" + title + "」了，確定這不是重複打卡、要再送出一筆嗎？")) return;
     }
