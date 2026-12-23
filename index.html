@@ -364,6 +364,15 @@ function noteWithPhotoKeys(note, keys){
   if(!uniq.length) return base;
   return (base ? base + "\n" : "") + "[[photo-keys:" + encodeURIComponent(JSON.stringify(uniq)) + "]]";
 }
+/* 作文評論語音：錄音檔 Drive id 存 suggestion 末尾隱藏標記（畫面不顯示），
+   有錄音就播錄音，沒有才用瀏覽器 TTS 唸完整評論。 */
+function parseCommentAudio(rec){
+  var m = String((rec && rec.suggestion) || "").match(/\[\[comment-audio:([A-Za-z0-9_-]+)\]\]/);
+  return m ? m[1] : "";
+}
+function stripCommentAudio(text){
+  return String(text || "").replace(/\s*\[\[comment-audio:[A-Za-z0-9_-]+\]\]/g, "").trim();
+}
 /* ===== 閱讀板週結算規則（只針對閱讀板） =====
    週定義：週一～週日（例：第51週 12/14-12/20、第52週 12/21-12/27）。
    紀錄歸屬週由目前檢視週決定：date 欄存該週內日期作歸屬錨點，
@@ -516,10 +525,16 @@ function boardCardHtml(key){
 function resourcesHtml(){
   var idioms = state.idioms.slice().sort(function(a,b){ return String(b.date) < String(a.date) ? -1 : 1; });
   var idiomHtml = idioms.length ? idioms.map(function(it){
-    var src = safeUrl(it.url) || (it.driveId ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(it.driveId) : "");
+    /* Drive export=download 回 attachment，iOS 播放器顯示「錯誤」。
+       改用 usercontent 直連 export=view（inline、audio/mpeg、支援 Range），
+       載入失敗時備援 drive.google.com/uc?export=view。 */
+    var src = it.driveId ? "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(it.driveId) + "&export=view&authuser=0" : safeUrl(it.url);
+    var fallback = it.driveId ? "https://drive.google.com/uc?export=view&id=" + encodeURIComponent(it.driveId) : "";
     return '<div class="idiom"><div class="row between"><strong>' + esc(it.title || "成語小故事") + '</strong>' +
       '<span class="pill cream">' + esc(it.date || "") + "</span></div>" +
-      (src ? '<audio controls preload="none" src="' + esc(src) + '"></audio>' : '<div class="muted small">音檔尚未提供</div>') +
+      (src ? '<audio controls preload="metadata" src="' + esc(src) + '"' +
+        (fallback ? ' onerror="this.onerror=null;this.src=\'' + esc(fallback) + '\'"' : "") +
+        '></audio>' : '<div class="muted small">音檔尚未提供</div>') +
       "</div>";
   }).join("") : '<div class="empty">還沒有成語音檔，敬請期待 🎧</div>';
 
@@ -533,7 +548,7 @@ function resourcesHtml(){
   }).join("") : '<div class="empty">還沒有書單或連結，來新增第一個吧 📚</div>';
 
   return '<div class="card"><span class="pill">🎧 成語小故事（小朋友版）</span><h2 style="margin-top:8px">成語播放清單</h2>' + idiomHtml + "</div>" +
-    '<div class="card cream"><div class="row between"><div><span class="pill">書單／連結</span><h2 style="margin-top:8px">學習資源</h2></div>' +
+    '<div class="card cream"><div class="row between"><div><h2 style="margin-top:8px">書單／連結</h2></div>' +
     '<button class="btn primary small" data-action="add-resource">＋ 新增資源</button></div>' + resHtml + "</div>";
 }
 function renderHome(){
@@ -568,7 +583,7 @@ function renderHome(){
     '<div class="tabs">' +
       '<button data-action="tab" data-tab="daily" class="' + (state.tab==="daily"?"on":"") + '">每日打卡</button>' +
       '<button data-action="tab" data-tab="finished" class="' + (state.tab==="finished"?"on":"") + '">完本</button>' +
-      '<button data-action="tab" data-tab="resources" class="' + (state.tab==="resources"?"on":"") + '">學習資源</button>' +
+      '<button data-action="tab" data-tab="resources" class="' + (state.tab==="resources"?"on":"") + '">成語小故事</button>' +
     "</div>" + tabContent +
     '<div class="card pink"><span class="pill yellow">每月戰報</span>' +
     "<h2 style=\"margin-top:8px\">" + p[0] + " 年 " + (+p[1]) + " 月戰報</h2>" +
@@ -744,8 +759,11 @@ function renderBoard(board){
 
 /* ===== 評論區 ===== */
 function commentHtml(rec){
-  var has = (rec.comment && String(rec.comment).trim()) ||
-            (rec.suggestion && String(rec.suggestion).trim()) ||
+  var commentText = stripCommentAudio(rec.comment);
+  var suggestionText = stripCommentAudio(rec.suggestion);
+  var audioId = parseCommentAudio(rec);
+  var has = (commentText && String(commentText).trim()) ||
+            (suggestionText && String(suggestionText).trim()) ||
             (Number(rec.commentWordCount) > 0);
   var open = !!state.expandedComment[rec.id];
   var html = '<button class="comment-toggle" data-action="toggle-comment" data-id="' + esc(rec.id) + '">' +
@@ -755,9 +773,10 @@ function commentHtml(rec){
   if(has){
     html += '<div class="record">' +
       (Number(rec.commentWordCount) > 0 ? '<div><span class="pill cream">字數 ' + esc(rec.commentWordCount) + "</span></div>" : "") +
-      (rec.comment ? "<p><strong>簡易評論：</strong>" + esc(rec.comment) + "</p>" : "") +
-      (rec.suggestion ? "<p><strong>建議：</strong>" + esc(rec.suggestion) + "</p>" : "") +
-      '<div class="row"><button class="btn small primary" data-action="play-comment" data-id="' + esc(rec.id) + '">🔊 播放語音說明</button>' +
+      (commentText ? "<p><strong>簡易評論：</strong>" + esc(commentText) + "</p>" : "") +
+      (suggestionText ? "<p><strong>建議：</strong>" + esc(suggestionText) + "</p>" : "") +
+      (audioId ? '<div><strong>🔊 老師語音說明</strong><audio controls preload="none" src="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(audioId) + '"></audio></div>' : "") +
+      '<div class="row">' + (audioId ? "" : '<button class="btn small primary" data-action="play-comment" data-id="' + esc(rec.id) + '">🔊 播放語音說明</button>') +
       '<button class="btn small" data-action="edit-comment" data-id="' + esc(rec.id) + '">編輯評論</button></div></div>';
   } else {
     html += '<div class="record"><span class="pill">待老師評論</span>' +
@@ -1063,8 +1082,8 @@ function openCommentForm(rec){
     '<div class="row between"><h2>編輯老師評論</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
     '<form id="comment-form">' +
     '<label>字數<input type="number" id="c-words" min="0" step="1" value="' + esc(Number(rec.commentWordCount) || "") + '" placeholder="例如：350"></label>' +
-    '<label>簡易評論<textarea id="c-comment" placeholder="寫得好的地方…">' + esc(rec.comment || "") + "</textarea></label>" +
-    '<label>建議<textarea id="c-suggestion" placeholder="下次可以試試…">' + esc(rec.suggestion || "") + "</textarea></label>" +
+    '<label>簡易評論<textarea id="c-comment" placeholder="寫得好的地方…">' + esc(stripCommentAudio(rec.comment || "")) + "</textarea></label>" +
+    '<label>建議<textarea id="c-suggestion" placeholder="下次可以試試…">' + esc(stripCommentAudio(rec.suggestion || "")) + "</textarea></label>" +
     '<p><button class="btn primary block" type="submit" id="c-submit">儲存評論</button></p></form>'
   );
   document.getElementById("comment-form").addEventListener("submit", function(e){
@@ -1087,11 +1106,17 @@ function openCommentForm(rec){
   });
 }
 function playComment(rec){
+  var audioId = parseCommentAudio(rec);
+  if(audioId){
+    var audio = new Audio("https://drive.google.com/uc?export=download&id=" + encodeURIComponent(audioId));
+    audio.play().catch(function(){ toast("語音播放失敗，請稍後再試"); });
+    return;
+  }
   if(!("speechSynthesis" in window)){ toast("這個瀏覽器不支援朗讀"); return; }
   var parts = [];
   if(Number(rec.commentWordCount) > 0) parts.push("字數 " + rec.commentWordCount + " 字。");
-  if(rec.comment) parts.push("簡易評論：" + rec.comment);
-  if(rec.suggestion) parts.push("建議：" + rec.suggestion);
+  if(stripCommentAudio(rec.comment)) parts.push("簡易評論：" + stripCommentAudio(rec.comment));
+  if(stripCommentAudio(rec.suggestion)) parts.push("建議：" + stripCommentAudio(rec.suggestion));
   if(!parts.length){ toast("還沒有評論可以播放"); return; }
   speechSynthesis.cancel();
   /* 完整唸出整個評論：字數、簡易評論、建議，分段排隊避免長文被截斷 */
