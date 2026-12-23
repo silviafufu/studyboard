@@ -528,19 +528,50 @@ function boardCardHtml(key){
     (b.desc ? '<div class="muted">' + esc(b.desc) + "</div>" : "") +
     '<div class="muted" style="margin-top:6px">已打卡 ' + recs.length + " 次" + extra + "</div></button>";
 }
+
+/* Drive 音檔：iOS Safari 會擋 Drive 直連的跨站媒體（CORP same-site），
+   改用 fetch（CORS 允許）下載成 blob 再播放；頁面渲染後先載好，點播放即可播。 */
+var driveAudioCache = {};
+function driveAudioUrl(id){
+  return "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(id) + "&export=view&authuser=0";
+}
+function driveAudioHtml(id){
+  return '<audio controls preload="none" data-drive-audio="' + esc(id) + '"></audio>' +
+    '<div class="muted small" data-drive-audio-status="' + esc(id) + '">音檔載入中…</div>';
+}
+function hydrateDriveAudio(){
+  document.querySelectorAll("audio[data-drive-audio]").forEach(function(el){
+    var id = el.getAttribute("data-drive-audio");
+    var status = document.querySelector('[data-drive-audio-status="' + id + '"]');
+    function ready(url){
+      if(el.getAttribute("src") !== url) el.src = url;
+      if(status) status.textContent = "";
+    }
+    if(driveAudioCache[id]){ ready(driveAudioCache[id]); return; }
+    fetch(driveAudioUrl(id)).then(function(r){
+      if(!r.ok) throw new Error("http " + r.status);
+      return r.blob();
+    }).then(function(blob){
+      var url = URL.createObjectURL(new Blob([blob], {type: "audio/mpeg"}));
+      driveAudioCache[id] = url;
+      ready(url);
+    }).catch(function(){
+      /* fetch 失敗時退回直連，至少部分瀏覽器能播 */
+      ready(driveAudioUrl(id));
+      if(status) status.textContent = "音檔載入較慢，請稍候再按播放";
+    });
+  });
+}
 function resourcesHtml(){
   var idioms = state.idioms.slice().sort(function(a,b){ return String(b.date) < String(a.date) ? -1 : 1; });
   var idiomHtml = idioms.length ? idioms.map(function(it){
     /* Drive export=download 回 attachment，iOS 播放器顯示「錯誤」。
        改用 usercontent 直連 export=view（inline、audio/mpeg、支援 Range），
        載入失敗時備援 drive.google.com/uc?export=view。 */
-    var src = it.driveId ? "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(it.driveId) + "&export=view&authuser=0" : safeUrl(it.url);
-    var fallback = it.driveId ? "https://drive.google.com/uc?export=view&id=" + encodeURIComponent(it.driveId) : "";
     return '<div class="idiom"><div class="row between"><strong>' + esc(it.title || "成語小故事") + '</strong>' +
       '<span class="pill cream">' + esc(it.date || "") + "</span></div>" +
-      (src ? '<audio controls preload="metadata" src="' + esc(src) + '"' +
-        (fallback ? ' onerror="this.onerror=null;this.src=\'' + esc(fallback) + '\'"' : "") +
-        '></audio>' : '<div class="muted small">音檔尚未提供</div>') +
+      (it.driveId ? driveAudioHtml(it.driveId) :
+        (safeUrl(it.url) ? '<audio controls preload="none" src="' + esc(safeUrl(it.url)) + '"></audio>' : '<div class="muted small">音檔尚未提供</div>')) +
       "</div>";
   }).join("") : '<div class="empty">還沒有成語音檔，敬請期待 🎧</div>';
 
@@ -782,7 +813,7 @@ function commentHtml(rec){
       (Number(rec.commentWordCount) > 0 ? '<div><span class="pill cream">字數 ' + esc(rec.commentWordCount) + "</span></div>" : "") +
       (commentText ? "<p><strong>簡易評論：</strong>" + esc(commentText) + "</p>" : "") +
       (suggestionText ? "<p><strong>建議：</strong>" + esc(suggestionText) + "</p>" : "") +
-      (audioId ? '<div><strong>🔊 老師語音說明</strong><audio controls preload="metadata" src="https://drive.usercontent.google.com/download?id=' + encodeURIComponent(audioId) + '&export=view&authuser=0" onerror="this.onerror=null;this.src=\'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(audioId) + '\'"></audio></div>' : "") +
+      (audioId ? '<div><strong>🔊 老師語音說明</strong>' + driveAudioHtml(audioId) + '</div>' : "") +
       '<div class="row">' + (audioId ? "" : '<button class="btn small primary" data-action="play-comment" data-id="' + esc(rec.id) + '">🔊 播放語音說明</button>') +
       '<button class="btn small" data-action="edit-comment" data-id="' + esc(rec.id) + '">編輯評論</button></div></div>';
   } else {
@@ -1115,7 +1146,8 @@ function openCommentForm(rec){
 function playComment(rec){
   var audioId = parseCommentAudio(rec);
   if(audioId){
-    var audio = new Audio("https://drive.usercontent.google.com/download?id=" + encodeURIComponent(audioId) + "&export=view&authuser=0");
+    var playUrl = driveAudioCache[audioId] || driveAudioUrl(audioId);
+    var audio = new Audio(playUrl);
     audio.play().catch(function(){ toast("語音播放失敗，請稍後再試"); });
     return;
   }
@@ -1237,6 +1269,7 @@ function render(keepScroll){
   }
   if(state.view === "board") renderBoard(state.board);
   else renderHome();
+  hydrateDriveAudio();
   if(!keepScroll) window.scrollTo(0, 0);
 }
 
