@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>學習打卡看板</title>
+<style>
+:root{
+  --bg:#fffaf2; --ink:#4a2f23; --muted:#8a6f5f; --pink:#ffd9e3; --pink2:#fff0f4;
+  --yellow:#ffd94d; --cream:#fff6df; --green-bg:#e6f4ea; --green:#1d5c4d; --green2:#2e7d5b;
+  --border:2.5px solid var(--ink); --shadow:4px 4px 0 var(--ink); --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;line-height:1.55;font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.wrap{max-width:640px;margin:0 auto;padding:18px 14px 110px}
+.pill{display:inline-block;background:var(--pink);border:2px solid var(--ink);border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
+.pill.yellow{background:var(--yellow)} .pill.cream{background:var(--cream)} .pill.green{background:#cdeeda}
+h1{font-size:34px;line-height:1.2;margin:10px 0 6px;font-weight:900}
+h2{font-size:22px;margin:0 0 8px;font-weight:900}
+h3{font-size:18px;margin:0 0 6px;font-weight:900}
+.muted{color:var(--muted)} .small{font-size:13px}
+.card{background:#fff;border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+.card.pink{background:var(--pink2)} .card.cream{background:var(--cream)} .card.green{background:var(--green-bg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:var(--border);border-radius:999px;padding:9px 18px;font-weight:800;box-shadow:3px 3px 0 var(--ink);text-decoration:none}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary{background:var(--yellow)} .btn.green{background:var(--green);color:#fff;border-color:var(--green);box-shadow:3px 3px 0 #123c32}
+.btn.beige{background:#f3e5cf} .btn.danger{background:#ffe1e1} .btn.small{padding:5px 13px;font-size:14px;box-shadow:2px 2px 0 var(--ink)}
+.btn.block{width:100%}
+.tabs{display:flex;gap:8px;margin:16px 0 4px}
+.tabs button{flex:1;background:#fff;border:var(--border);border-radius:999px;padding:10px 4px;font-weight:900;box-shadow:3px 3px 0 var(--ink)}
+.tabs button.on{background:var(--yellow)}
+.board-card{display:block;width:100%;text-align:left;background:#fff;border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+.board-card .title{font-size:21px;font-weight:900;margin:6px 0 2px}
+.row{display:flex;align-items:center;gap:10px} .row.between{justify-content:space-between} .grow{flex:1;min-width:0}
+.banner{border:var(--border);border-radius:14px;padding:12px 14px;margin:14px 0;background:#fff3cd;box-shadow:3px 3px 0 var(--ink);font-weight:700}
+.banner.error{background:#ffe1e1}
+.dashed{border-top:2px dashed #d9c3b2;margin:12px 0}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.stat{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 12px}
+.stat .num{font-size:24px;font-weight:900}
+input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{width:100%;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;background:#fff;margin-top:4px}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-weight:800;margin:14px 0 0}
+label .hint{font-weight:400;color:var(--muted);font-size:13px}
+.gate{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
+.week-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;font-weight:900}
+.week-nav button{width:42px;height:42px;border-radius:50%;background:#fff;border:var(--border);font-size:20px;font-weight:900;box-shadow:2px 2px 0 var(--ink)}
+.big-num{font-size:52px;font-weight:900;line-height:1;color:var(--green)}
+.progress{height:16px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;margin:12px 0}
+.progress>div{height:100%;background:var(--green2);transition:width .3s}
+.filter-row{display:flex;gap:10px} .filter-row .btn{flex:1}
+.member-card{background:#fff;border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin:14px 0}
+.avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;background:var(--pink);border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900}
+.done-tag{background:#cdeeda;border:2px solid var(--green);color:var(--green);border-radius:999px;padding:4px 12px;font-weight:900;font-size:14px;white-space:nowrap}
+.expand-btn{width:100%;margin-top:12px;background:var(--green-bg);border:2px solid var(--green);color:var(--green);border-radius:12px;padding:9px;font-weight:900}
+.record{border-top:2px dashed #d9c3b2;padding:12px 0 4px;margin-top:12px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.thumbs img{width:84px;height:84px;object-fit:cover;border:2px solid var(--ink);border-radius:12px;cursor:pointer;background:#eee}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{background:var(--cream);border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+.fixed-bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,250,242,.96);border-top:2.5px solid var(--ink);padding:12px 14px calc(12px + env(safe-area-inset-bottom));z-index:40}
+.fixed-bar .inner{max-width:640px;margin:0 auto;display:flex;gap:10px}
+.fixed-bar .btn{flex:1}
+.modal-back{position:fixed;inset:0;background:rgba(74,47,35,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border:var(--border);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal-back{align-items:center}.modal{border-radius:22px;border-bottom:var(--border)}}
+.photo-edit{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.photo-edit figure{margin:0;text-align:center}
+.photo-edit img{width:84px;height:84px;object-fit:cover;border:2px solid var(--ink);border-radius:12px;display:block}
+.photo-edit button{margin-top:4px}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.lightbox img{max-width:100%;max-height:82vh;border-radius:12px}
+.lightbox .bar{display:flex;gap:12px;margin-top:14px;align-items:center;color:#fff;font-weight:800}
+.lightbox .bar button{background:#fff;border:2px solid #fff;border-radius:999px;padding:8px 18px;font-weight:900}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;background:var(--ink);color:#fff;border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:92vw;text-align:center}
+audio{width:100%;margin-top:8px}
+.idiom{padding:12px 0;border-top:2px dashed #d9c3b2}
+.idiom:first-of-type{border-top:none}
+a{color:var(--green);font-weight:800;word-break:break-all}
+.empty{text-align:center;color:var(--muted);padding:22px 10px;font-weight:700}
+.member-row{display:flex;gap:8px;align-items:center;margin:10px 0}
+.member-row input{margin-top:0}
+.loading{text-align:center;padding:60px 0;font-weight:900;font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="loading">載入中…</div></div>
+<div id="overlay"></div>
+<script src="config.js"></script>
+<script>
+"use strict";
+/* ===== 設定與常數 ===== */
+var CONFIG = window.STUDYBOARD_CONFIG || {};
+var API_URL = (CONFIG.apiUrl || "").trim();
+var CONFIG_IDIOMS = Array.isArray(CONFIG.idioms) ? CONFIG.idioms : [];
+var DEFAULT_MEMBERS = ["Silviaaa","吱吱💩","如媛","妙麗🎨","愛蜜莉🐯-ISTP-T","旅小佳","曾欣恩","阿尼🐒","Aiti","Amanda","Amanda(Yun)","Clare👣","Iris🌈✨","JiaYi","lilblack","Lynn琳","sofilai","Yifen","♡ ෆ 咕咕寶🧸","🫧沛語💫☄️"];
+var BOARDS = {
+  reading:{name:"閱讀打卡看板",emoji:"📖",owner:"阿尼",tab:"daily"},
+  composition:{name:"作文打卡看板",emoji:"✏️",owner:"Silviaaa",tab:"daily"},
+  math:{name:"數學打卡看板",emoji:"🔢",tab:"daily"},
+  zhFinished:{name:"中文完本",emoji:"📚",desc:"記下讀完的中文書或寫完的冊本",tab:"finished"},
+  enFinished:{name:"英文完本",emoji:"🌍",desc:"記下讀完的英文書或寫完的冊本",tab:"finished"},
+  mathFinished:{name:"數學完本",emoji:"🧮",desc:"記下寫完的數學練習冊",tab:"finished"}
+};
+var WEEK_GOAL = 2;
+
+var state = {
+  members: DEFAULT_MEMBERS.slice(),
+  records: [], resources: [], idioms: CONFIG_IDIOMS.slice(),
+  nickname: localStorage.getItem("studyboard_nickname") || "",
+  view: "home", board: null, tab: "daily",
+  weekStart: null, filter: "all",
+  expanded: {}, expandedComment: {},
+  loading: true, loadError: ""
+};
+
+/* ===== 小工具 ===== */
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function safeUrl(u){
+  u = String(u || "").trim();
+  return /^https?:\/\//i.test(u) ? u : "";
+}
+function toast(msg){
+  var old = document.querySelector(".toast"); if(old) old.remove();
+  var t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 3200);
+}
+function copyText(text, okMsg){
+  function done(){ toast(okMsg || "已複製！"); }
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }
+    catch(e){ toast("複製失敗，請長按選取文字複製"); }
+    ta.remove();
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else fallback();
+}
+
+/* ===== 日期（台灣時間） ===== */
+function todayTW(){
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+}
+function parseDate(s){ /* YYYY-MM-DD -> Date(UTC 正午) */
+  var p = String(s || "").slice(0,10).split("-");
+  return new Date(Date.UTC(+p[0], (+p[1] || 1) - 1, +p[2] || 1, 12));
+}
+function fmtDate(d){
+  return d.getUTCFullYear() + "-" + String(d.getUTCMonth()+1).padStart(2,"0") + "-" + String(d.getUTCDate()).padStart(2,"0");
+}
+function addDays(dateStr, n){ var d = parseDate(dateStr); d.setUTCDate(d.getUTCDate() + n); return fmtDate(d); }
+function mondayOf(dateStr){
+  var d = parseDate(dateStr);
+  var dow = (d.getUTCDay() + 6) % 7; /* 週一=0 */
+  d.setUTCDate(d.getUTCDate() - dow);
+  return fmtDate(d);
+}
+function isoWeek(dateStr){
+  var d = parseDate(dateStr);
+  var day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day + 3); /* 移到該週週四 */
+  var isoYear = d.getUTCFullYear();
+  var firstThu = new Date(Date.UTC(isoYear, 0, 4, 12));
+  var fday = (firstThu.getUTCDay() + 6) % 7;
+  firstThu.setUTCDate(firstThu.getUTCDate() - fday + 3);
+  var week = 1 + Math.round((d - firstThu) / (7 * 86400000));
+  return {year: isoYear, week: week};
+}
+function md(dateStr){ var p = String(dateStr).slice(0,10).split("-"); return (+p[1]) + "/" + (+p[2]); }
+function fmtDateTime(v){
+  if(!v) return "";
+  var d = new Date(v);
+  if(isNaN(d)) return String(v).slice(0,16).replace("T"," ");
+  return new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
+}
+
+/* ===== API ===== */
+function api(action, payload){
+  if(!API_URL) return Promise.reject(new Error("後端尚未設定，暫時無法送出"));
+  var body = Object.assign({action: action}, payload || {});
+  return fetch(API_URL, {
+    method: "POST",
+    headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify(body)
+  }).then(function(res){
+    if(!res.ok) throw new Error("伺服器回應異常（" + res.status + "），請稍後再試");
+    return res.json();
+  }).then(function(json){
+    if(!json || json.ok !== true) throw new Error((json && json.error) || "發生錯誤，請稍後再試");
+    return json.data;
+  }).catch(function(err){
+    if(err instanceof TypeError) throw new Error("連不上後端，請檢查網路後再試");
+    throw err;
+  });
+}
+function bootstrap(){
+  state.loading = true; state.loadError = ""; render();
+  if(!API_URL){ state.loading = false; render(); return; }
+  api("bootstrap", {}).then(function(data){
+    data = data || {};
+    if(Array.isArray(data.members) && data.members.length) state.members = data.members;
+    state.records = Array.isArray(data.records) ? data.records : [];
+    state.resources = Array.isArray(data.resources) ? data.resources : [];
+    if(Array.isArray(data.idioms) && data.idioms.length) state.idioms = data.idioms;
+    state.loading = false; render();
+  }).catch(function(err){
+    state.loading = false; state.loadError = err.message || "載入失敗";
+    render();
+  });
+}
+
+/* ===== 資料查詢 ===== */
+function boardRecords(board){
+  return state.records.filter(function(r){ return r.board === board; })
+    .sort(function(a,b){
+      if(a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return String(b.createdAt || "") < String(a.createdAt || "") ? -1 : 1;
+    });
+}
+function readingCountInWeek(member, weekStart){
+  var end = addDays(weekStart, 6);
+  return state.records.reduce(function(sum, r){
+    return (r.board === "reading" && r.member === member && r.date >= weekStart && r.date <= end)
+      ? sum + (Number(r.count) || 0) : sum;
+  }, 0);
+}
+function streakWeeks(member, weekStart){
+  var start = weekStart, n = 0;
+  if(readingCountInWeek(member, start) < WEEK_GOAL) start = addDays(start, -7);
+  while(readingCountInWeek(member, start) >= WEEK_GOAL && n < 260){ n++; start = addDays(start, -7); }
+  return n;
+}
+function upsertRecord(rec){
+  if(!rec || !rec.id) return;
+  var i = state.records.findIndex(function(r){ return r.id === rec.id; });
+  if(i >= 0) state.records[i] = rec; else state.records.push(rec);
+}
+function findRecord(id){ return state.records.find(function(r){ return String(r.id) === String(id); }); }
+
+/* ===== 共用片段 ===== */
+function backendBanner(){
+  var html = "";
+  if(!API_URL) html += '<div class="banner">⚠️ 後端尚未設定，目前先顯示版面與預設成員，打卡功能暫時無法送出。</div>';
+  if(state.loadError) html += '<div class="banner error">😢 載入失敗：' + esc(state.loadError) +
+    ' <button class="btn small" data-action="retry">重新載入</button></div>';
+  return html;
+}
+function thumbsHtml(rec){
+  var photos = Array.isArray(rec.photos) ? rec.photos : [];
+  if(!photos.length) return "";
+  return '<div class="thumbs">' + photos.map(function(p, i){
+    var src = safeUrl(p.thumb) || safeUrl(p.full);
+    if(!src) return "";
+    return '<img src="' + esc(src) + '" alt="打卡照片" loading="lazy" data-action="photo" data-id="' + esc(rec.id) + '" data-idx="' + i + '">';
+  }).join("") + "</div>";
+}
+
+/* ===== 暱稱進入 ===== */
+function renderGate(){
+  var options = state.members.map(function(m){ return '<option value="' + esc(m) + '">'; }).join("");
+  document.getElementById("app").innerHTML =
+    '<div class="gate"><div class="card pink">' +
+    '<span class="pill">學習打卡看板</span>' +
+    "<h1>誰在打卡？</h1><p class=\"muted\">輸入你的暱稱，就可以開始打卡囉。</p>" +
+    '<form id="gate-form"><label>你的暱稱<input type="text" id="gate-name" list="gate-members" placeholder="例如：阿尼🐒" autocomplete="off" required></label>' +
+    '<datalist id="gate-members">' + options + "</datalist>" +
+    '<p><button class="btn primary block" type="submit">進入看板</button></p></form>' +
+    "</div></div>";
+  document.getElementById("gate-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var name = document.getElementById("gate-name").value.trim();
+    if(!name){ toast("請先輸入暱稱"); return; }
+    state.nickname = name;
+    localStorage.setItem("studyboard_nickname", name);
+    render();
+  });
+}
+
+/* ===== 總入口 ===== */
+function monthlyStats(){
+  var ym = todayTW().slice(0,7);
+  var month = state.records.filter(function(r){ return String(r.date || "").slice(0,7) === ym; });
+  var per = {};
+  Object.keys(BOARDS).forEach(function(b){ per[b] = 0; });
+  var readingPages = 0, people = {};
+  month.forEach(function(r){
+    if(per.hasOwnProperty(r.board)) per[r.board]++;
+    if(r.board === "reading") readingPages += Number(r.count) || 0;
+    if(r.member) people[r.member] = true;
+  });
+  return {ym: ym, per: per, readingPages: readingPages, people: Object.keys(people).length, total: month.length};
+}
+function monthlyReportText(){
+  var s = monthlyStats();
+  var p = s.ym.split("-");
+  var lines = ["📊 " + p[0] + " 年 " + (+p[1]) + " 月學習戰報", "本月共打卡 " + s.total + " 次，參與 " + s.people + " 人"];
+  Object.keys(BOARDS).forEach(function(b){
+    var line = BOARDS[b].emoji + " " + BOARDS[b].name + "：" + s.per[b] + " 次";
+    if(b === "reading") line += "（共 " + s.readingPages + " 篇）";
+    lines.push(line);
+  });
+  return lines.join("\n");
+}
+function boardCardHtml(key){
+  var b = BOARDS[key];
+  var recs = boardRecords(key);
+  var extra = "";
+  if(key === "reading"){
+    var pages = recs.reduce(function(s,r){ return s + (Number(r.count) || 0); }, 0);
+    extra = "・全群總篇數 " + pages + " 篇";
+  }
+  return '<button class="board-card" data-action="open-board" data-board="' + key + '">' +
+    '<span class="pill">' + b.emoji + " " + (b.owner ? "板主：" + esc(b.owner) : "一起來打卡") + "</span>" +
+    '<div class="title">' + esc(b.name) + "</div>" +
+    (b.desc ? '<div class="muted">' + esc(b.desc) + "</div>" : "") +
+    '<div class="muted" style="margin-top:6px">已打卡 ' + recs.length + " 次" + extra + "</div></button>";
+}
+function resourcesHtml(){
+  var idioms = state.idioms.slice().sort(function(a,b){ return String(b.date) < String(a.date) ? -1 : 1; });
+  var idiomHtml = idioms.length ? idioms.map(function(it){
+    var src = safeUrl(it.url) || (it.driveId ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(it.driveId) : "");
+    return '<div class="idiom"><div class="row between"><strong>' + esc(it.title || "成語小故事") + '</strong>' +
+      '<span class="pill cream">' + esc(it.date || "") + "</span></div>" +
+      (src ? '<audio controls preload="none" src="' + esc(src) + '"></audio>' : '<div class="muted small">音檔尚未提供</div>') +
+      "</div>";
+  }).join("") : '<div class="empty">還沒有成語音檔，敬請期待 🎧</div>';
+
+  var resHtml = state.resources.length ? state.resources.map(function(r){
+    var url = safeUrl(r.url);
+    return '<div class="idiom"><div class="row between"><strong>' + esc(r.title || "未命名資源") + "</strong></div>" +
+      (url ? '<div><a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.url) + "</a></div>" : (r.url ? "<div>" + esc(r.url) + "</div>" : "")) +
+      (r.note ? '<div class="muted">' + esc(r.note) + "</div>" : "") +
+      '<div class="row" style="margin-top:8px"><button class="btn small" data-action="edit-resource" data-id="' + esc(r.id) + '">編輯</button>' +
+      '<button class="btn small danger" data-action="delete-resource" data-id="' + esc(r.id) + '">刪除</button></div></div>';
+  }).join("") : '<div class="empty">還沒有書單或連結，來新增第一個吧 📚</div>';
+
+  return '<div class="card"><span class="pill">🎧 成語小故事（小朋友版）</span><h2 style="margin-top:8px">成語播放清單</h2>' + idiomHtml + "</div>" +
+    '<div class="card cream"><div class="row between"><div><span class="pill">書單／連結</span><h2 style="margin-top:8px">學習資源</h2></div>' +
+    '<button class="btn primary small" data-action="add-resource">＋ 新增資源</button></div>' + resHtml + "</div>";
+}
+function renderHome(){
+  var s = monthlyStats();
+  var p = s.ym.split("-");
+  var tabContent = "";
+  if(state.tab === "daily") tabContent = ["reading","composition","math"].map(boardCardHtml).join("");
+  else if(state.tab === "finished") tabContent = ["zhFinished","enFinished","mathFinished"].map(boardCardHtml).join("");
+  else tabContent = resourcesHtml();
+
+  var statCells = Object.keys(BOARDS).map(function(b){
+    return '<div class="stat"><div class="muted small">' + BOARDS[b].emoji + " " + esc(BOARDS[b].name) + '</div>' +
+      '<div class="num">' + s.per[b] + ' <span class="small">次</span></div></div>';
+  }).join("");
+
+  document.getElementById("app").innerHTML =
+    '<span class="pill">LEARNING BOARD</span>' +
+    "<h1>學習打卡看板</h1>" +
+    '<p class="muted" style="margin:4px 0">打卡、找書單、看戰報，都從這裡開始。</p>' +
+    '<div class="row between" style="margin-top:10px"><strong>' + esc(state.nickname) + ' 打卡中</strong>' +
+    '<button class="btn small" data-action="change-nickname">更換暱稱</button></div>' +
+    backendBanner() +
+    '<div class="tabs">' +
+      '<button data-action="tab" data-tab="daily" class="' + (state.tab==="daily"?"on":"") + '">每日打卡</button>' +
+      '<button data-action="tab" data-tab="finished" class="' + (state.tab==="finished"?"on":"") + '">完本</button>' +
+      '<button data-action="tab" data-tab="resources" class="' + (state.tab==="resources"?"on":"") + '">學習資源</button>' +
+    "</div>" + tabContent +
+    '<div class="card pink"><span class="pill yellow">每月戰報</span>' +
+    "<h2 style=\"margin-top:8px\">" + p[0] + " 年 " + (+p[1]) + " 月戰報</h2>" +
+    '<div class="muted">本月共打卡 ' + s.total + " 次・閱讀 " + s.readingPages + " 篇・參與 " + s.people + " 人</div>" +
+    '<div class="stats-grid">' + statCells + "</div>" +
+    '<p><button class="btn primary block" data-action="copy-monthly">📋 複製本月戰報</button></p></div>';
+}
+
+/* ===== 閱讀看板 ===== */
+function weeklyReportText(){
+  var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
+  var done = [], todo = [], total = 0;
+  state.members.forEach(function(m){
+    var c = readingCountInWeek(m, ws); total += c;
+    if(c >= WEEK_GOAL) done.push(m + "（" + c + " 篇）"); else todo.push(m + "（" + c + "/" + WEEK_GOAL + "）");
+  });
+  return ["📖 閱讀測驗每週打卡戰報",
+    wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we),
+    "本週全群共讀 " + total + " 篇",
+    "✅ 已完成 " + done.length + " 位：" + (done.join("、") || "尚無"),
+    "💪 待加油 " + todo.length + " 位：" + (todo.join("、") || "全員完成，太棒了！")].join("\n");
+}
+function renderReading(){
+  var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
+  var isCurrent = ws >= mondayOf(todayTW());
+  var perMember = state.members.map(function(m){
+    var recs = boardRecords("reading").filter(function(r){
+      return r.member === m && r.date >= ws && r.date <= we;
+    });
+    var count = recs.reduce(function(s,r){ return s + (Number(r.count) || 0); }, 0);
+    var last = recs.length ? recs.map(function(r){ return r.createdAt || r.date; }).sort().pop() : "";
+    return {name: m, recs: recs, count: count, done: count >= WEEK_GOAL, last: last, streak: streakWeeks(m, ws)};
+  });
+  var totalPages = perMember.reduce(function(s,x){ return s + x.count; }, 0);
+  var allPages = boardRecords("reading").reduce(function(s,r){ return s + (Number(r.count) || 0); }, 0);
+  var doneN = perMember.filter(function(x){ return x.done; }).length;
+  var joinedN = perMember.filter(function(x){ return x.count > 0; }).length;
+  var rate = state.members.length ? Math.round(doneN / state.members.length * 100) : 0;
+
+  var shown = perMember.filter(function(x){
+    return state.filter === "all" || (state.filter === "done" ? x.done : !x.done);
+  });
+
+  var memberCards = shown.length ? shown.map(function(x){
+    var expanded = !!state.expanded[x.name];
+    var recHtml = "";
+    if(expanded){
+      recHtml = x.recs.length ? x.recs.map(function(r){
+        return '<div class="record"><div class="muted small">' + esc(fmtDateTime(r.createdAt || r.date)) + "・" + (Number(r.count) || 0) + " 篇</div>" +
+          (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
+          (r.note ? "<div>" + esc(r.note) + "</div>" : "") +
+          thumbsHtml(r) +
+          '<div class="row"><button class="btn small" data-action="edit-record" data-id="' + esc(r.id) + '">編輯這筆</button>' +
+          '<button class="btn small danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除這筆</button></div></div>';
+      }).join("") : '<div class="empty">本週還沒有閱讀紀錄</div>';
+      recHtml += '<p><button class="btn primary block" data-action="add-record" data-board="reading" data-member="' + esc(x.name) + '">＋ 新增打卡</button></p>';
+    }
+    return '<div class="member-card"><div class="row">' +
+      '<div class="avatar">' + esc(Array.from(String(x.name).trim())[0] || "?") + "</div>" +
+      '<div class="grow"><strong>' + esc(x.name) + "</strong>" +
+      (x.streak > 0 ? '<div class="small">🔥 連勝 ' + x.streak + " 週</div>" : "") +
+      '<div class="muted small">' + (x.last ? "最近打卡：" + esc(fmtDateTime(x.last)) : "本週尚未打卡") + "・進度 " + x.count + "/" + WEEK_GOAL + "</div></div>" +
+      (x.done
+        ? '<span class="done-tag">✅ 已完讀・' + x.count + " 篇</span>"
+        : '<button class="btn small primary" data-action="add-record" data-board="reading" data-member="' + esc(x.name) + '">點我打卡</button>') +
+      "</div>" +
+      '<button class="expand-btn" data-action="toggle-expand" data-member="' + esc(x.name) + '">' +
+      (expanded ? "▼ 收起閱讀紀錄" : "▶ 展開閱讀紀錄") + "</button>" + recHtml + "</div>";
+  }).join("") : '<div class="empty">這個分類目前沒有成員</div>';
+
+  document.getElementById("app").innerHTML =
+    backendBanner() +
+    '<div class="card green">' +
+    '<button class="btn small" data-action="home">← 回首頁</button>' +
+    '<h2 style="margin-top:12px">📖 閱讀測驗每週打卡看板</h2>' +
+    '<div class="week-nav"><button data-action="week-prev" aria-label="上一週">‹</button>' +
+    "<span>" + wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we) + "</span>" +
+    '<button data-action="week-next" aria-label="下一週"' + (isCurrent ? " disabled" : "") + ">›</button></div>" +
+    '<div class="row between"><div><div class="big-num">' + totalPages + '</div>' +
+    '<div class="muted">本週總篇數・全群總篇數 ' + allPages + " 篇</div></div>" +
+    '<div style="text-align:right"><strong>參與成員 ' + joinedN + " / " + state.members.length + " 位</strong>" +
+    '<div class="muted">完成率 ' + rate + "%</div></div></div>" +
+    '<div class="progress"><div style="width:' + rate + '%"></div></div>' +
+    '<div class="filter-row">' +
+    '<button class="btn green" data-action="filter" data-filter="done">✓ 已完成 ' + doneN + " 位</button>" +
+    '<button class="btn beige" data-action="filter" data-filter="todo">待加油 ' + (state.members.length - doneN) + " 位</button></div>" +
+    (state.filter !== "all"
+      ? '<p><button class="btn small block" data-action="filter" data-filter="all">顯示全部成員</button></p>' : "") +
+    "</div>" + memberCards +
+    '<div class="fixed-bar"><div class="inner">' +
+    '<button class="btn primary" data-action="copy-weekly">一鍵複製群組戰報</button>' +
+    '<button class="btn" data-action="member-manage">成員管理</button>' +
+    "</div></div>";
+}
+
+/* ===== 作文／數學／完本看板 ===== */
+function commentHtml(rec){
+  var has = (rec.comment && String(rec.comment).trim()) ||
+            (rec.suggestion && String(rec.suggestion).trim()) ||
+            (Number(rec.commentWordCount) > 0);
+  var open = !!state.expandedComment[rec.id];
+  var html = '<button class="expand-btn" data-action="toggle-comment" data-id="' + esc(rec.id) + '">' +
+    (open ? "▼ 收起評論" : "▶ 展開評論") + "</button>";
+  if(!open) return html;
+  if(has){
+    html += '<div class="record">' +
+      (Number(rec.commentWordCount) > 0 ? '<div><span class="pill cream">字數 ' + esc(rec.commentWordCount) + "</span></div>" : "") +
+      (rec.comment ? "<p><strong>簡易評論：</strong>" + esc(rec.comment) + "</p>" : "") +
+      (rec.suggestion ? "<p><strong>建議：</strong>" + esc(rec.suggestion) + "</p>" : "") +
+      '<div class="row"><button class="btn small primary" data-action="play-comment" data-id="' + esc(rec.id) + '">🔊 播放</button>' +
+      '<button class="btn small" data-action="edit-comment" data-id="' + esc(rec.id) + '">編輯評論</button></div></div>';
+  } else {
+    html += '<div class="record"><span class="pill">待評論</span>' +
+      '<p><button class="btn small" data-action="edit-comment" data-id="' + esc(rec.id) + '">編輯評論</button></p></div>';
+  }
+  return html;
+}
+function renderGeneric(board){
+  var b = BOARDS[board];
+  var recs = boardRecords(board);
+  var counts = {};
+  recs.forEach(function(r){ counts[r.member] = (counts[r.member] || 0) + 1; });
+  var overview = Object.keys(counts).sort(function(a,b2){ return counts[b2] - counts[a]; })
+    .map(function(m){ return '<span class="chip">' + esc(m) + "・" + counts[m] + " 次</span>"; }).join("");
+
+  var cards = recs.length ? recs.map(function(r){
+    return '<div class="card"><div class="row between"><span class="pill cream">' + esc(r.date || "") + "</span>" +
+      "<strong>" + esc(r.member || "") + "</strong></div>" +
+      (r.title ? '<h3 style="margin-top:10px">' + esc(r.title) + "</h3>" : "") +
+      (r.note ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(r.note) + "</div>" : "") +
+      thumbsHtml(r) +
+      '<div class="row"><button class="btn small" data-action="edit-record" data-id="' + esc(r.id) + '">編輯打卡</button>' +
+      '<button class="btn small danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除打卡</button></div>' +
+      commentHtml(r) + "</div>";
+  }).join("") : '<div class="card empty">還沒有打卡紀錄，來新增第一筆吧 ✨</div>';
+
+  document.getElementById("app").innerHTML =
+    backendBanner() +
+    '<div class="row between"><button class="btn small" data-action="home">← 回首頁</button>' +
+    '<button class="btn primary small" data-action="add-record" data-board="' + board + '">＋ 新增打卡</button></div>' +
+    "<h1>" + b.emoji + " " + esc(b.name) + "</h1>" +
+    (b.owner ? '<p class="muted">板主：' + esc(b.owner) + "</p>" : "") +
+    (b.desc ? '<p class="muted">' + esc(b.desc) + "</p>" : "") +
+    '<div class="card cream"><h3>總覽（依上傳者計次）</h3>' +
+    (overview ? '<div class="chips">' + overview + "</div>" : '<div class="muted">尚無打卡</div>') + "</div>" +
+    cards;
+}
+
+/* ===== 彈窗 ===== */
+function openModal(html){
+  document.getElementById("overlay").innerHTML =
+    '<div class="modal-back" id="modal-back"><div class="modal" role="dialog" aria-modal="true">' + html + "</div></div>";
+  document.getElementById("modal-back").addEventListener("click", function(e){
+    if(e.target.id === "modal-back") closeModal();
+  });
+}
+function closeModal(){ document.getElementById("overlay").innerHTML = ""; }
+function memberOptions(selected){
+  var names = state.members.slice();
+  if(selected && names.indexOf(selected) < 0) names.unshift(selected);
+  return names.map(function(m){
+    return '<option value="' + esc(m) + '"' + (m === selected ? " selected" : "") + ">" + esc(m) + "</option>";
+  }).join("");
+}
+
+/* ===== 照片壓縮 ===== */
+function compressImage(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      URL.revokeObjectURL(url);
+      var scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      resolve({
+        name: String(file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg",
+        mime: "image/jpeg",
+        data: dataUrl.split(",")[1] || ""
+      });
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("照片讀取失敗，請換一張試試")); };
+    img.src = url;
+  });
+}
+function fetchExistingPhoto(photo){
+  var src = safeUrl(photo.full) || safeUrl(photo.thumb);
+  if(!src) return Promise.reject(new Error("舊照片網址無效"));
+  return fetch(src).then(function(res){
+    if(!res.ok) throw new Error("舊照片下載失敗，請勾選「用新上傳的照片完全取代舊照片」並重新上傳要保留的照片");
+    return res.blob();
+  }).then(function(blob){
+    return compressImage(new File([blob], "photo.jpg", {type: blob.type || "image/jpeg"}));
+  });
+}
+
+/* ===== 新增／編輯打卡表單 ===== */
+function openRecordForm(board, presetMember, rec){
+  var isEdit = !!rec;
+  var b = BOARDS[board];
+  var keptPhotos = isEdit && Array.isArray(rec.photos) ? rec.photos.slice() : [];
+  var photosTouched = false;
+  var defaultMember = presetMember || (isEdit ? rec.member :
+    (state.members.indexOf(state.nickname) >= 0 ? state.nickname : state.members[0]));
+  var today = todayTW();
+
+  var fields = '<label>上傳者<select id="f-member">' + memberOptions(defaultMember) + "</select></label>";
+  if(board === "composition" || board.indexOf("Finished") > 0){
+    fields += '<label>日期<input type="date" id="f-date" value="' + esc(isEdit ? rec.date : today) + '"></label>';
+  }
+  if(board === "reading"){
+    fields += '<label>篇名 <span class="hint">（算 1 篇時必填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀了哪一篇？"></label>' +
+      '<label>一句心得 <span class="hint">（選填）</span><input type="text" id="f-note" value="' + esc(isEdit ? rec.note : "") + '" placeholder="用一句話說說感想"></label>' +
+      '<label>這筆算幾篇？<input type="number" id="f-count" min="1" step="1" value="' + esc(isEdit ? (Number(rec.count) || 1) : 1) + '"></label>' +
+      '<p class="muted small">算 2 篇以上時，照片張數必須和篇數一樣多喔。</p>';
+  } else if(board === "composition"){
+    fields += '<label>作文題目<input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="這次寫什麼題目？"></label>';
+  } else if(board === "math"){
+    fields += '<label>練習簡述<input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="例如：分數加減、應用題 5 題"></label>';
+  } else {
+    fields += '<label>書名／冊本名<input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀完或寫完的是哪一本？"></label>' +
+      '<label>心得<textarea id="f-note" placeholder="這本書好看嗎？學到了什麼？">' + esc(isEdit ? rec.note : "") + "</textarea></label>";
+  }
+
+  var existingHtml = "";
+  if(isEdit && keptPhotos.length){
+    existingHtml = '<label>現有照片</label><div class="photo-edit" id="existing-photos"></div>' +
+      '<label style="font-weight:400"><input type="checkbox" id="f-replace-all" style="width:auto"> 用新上傳的照片完全取代舊照片</label>';
+  }
+
+  openModal(
+    '<div class="row between"><h2>' + (isEdit ? "編輯打卡" : "新增打卡") + "・" + esc(b.name) + "</h2>" +
+    '<button class="btn small" data-action="close-modal">✕</button></div>' +
+    '<form id="record-form">' + fields + existingHtml +
+    '<label>附照片 <span class="hint">（必填，可多張）</span><input type="file" id="f-photos" accept="image/*" multiple></label>' +
+    '<div class="photo-edit" id="new-photo-preview"></div>' +
+    '<p class="muted small">⚠️ 上傳前請遮蔽個資（姓名、學校、電話等不要入鏡）。</p>' +
+    '<p><button class="btn primary block" type="submit" id="f-submit">' + (isEdit ? "儲存修改" : "送出打卡") + "</button></p></form>"
+  );
+
+  function drawExisting(){
+    var box = document.getElementById("existing-photos");
+    if(!box) return;
+    box.innerHTML = keptPhotos.length ? keptPhotos.map(function(p, i){
+      var src = safeUrl(p.thumb) || safeUrl(p.full);
+      return "<figure>" + (src ? '<img src="' + esc(src) + '" alt="現有照片">' : "") +
+        '<br><button type="button" class="btn small danger" data-remove-photo="' + i + '">移除</button></figure>';
+    }).join("") : '<span class="muted small">舊照片已全部移除</span>';
+    box.querySelectorAll("[data-remove-photo]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        keptPhotos.splice(Number(btn.getAttribute("data-remove-photo")), 1);
+        photosTouched = true; drawExisting();
+      });
+    });
+  }
+  drawExisting();
+
+  var fileInput = document.getElementById("f-photos");
+  fileInput.addEventListener("change", function(){
+    var box = document.getElementById("new-photo-preview");
+    box.innerHTML = Array.prototype.map.call(fileInput.files, function(f){
+      return "<figure><img src=\"" + URL.createObjectURL(f) + "\" alt=\"新照片預覽\"></figure>";
+    }).join("");
+  });
+
+  document.getElementById("record-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var submitBtn = document.getElementById("f-submit");
+    var member = document.getElementById("f-member").value;
+    var title = (document.getElementById("f-title") || {}).value || "";
+    var noteEl = document.getElementById("f-note");
+    var note = noteEl ? noteEl.value.trim() : (isEdit ? (rec.note || "") : "");
+    title = title.trim();
+    var date = isEdit ? rec.date : today;
+    var dateEl = document.getElementById("f-date");
+    if(dateEl && dateEl.value) date = dateEl.value;
+    var count = 1;
+    if(board === "reading"){
+      count = parseInt(document.getElementById("f-count").value, 10);
+      if(!count || count < 1){ toast("篇數至少是 1 篇喔"); return; }
+      if(count === 1 && !title){ toast("算 1 篇時，請填寫篇名"); return; }
+    }
+    if(board !== "reading" && !title){ toast("請填寫題目／簡述／書名"); return; }
+
+    var files = Array.prototype.slice.call(fileInput.files || []);
+    var replaceAllEl = document.getElementById("f-replace-all");
+    var replaceAll = !!(replaceAllEl && replaceAllEl.checked);
+    var willReplace = isEdit && (photosTouched || files.length > 0);
+    var effectiveCount = !isEdit ? files.length
+      : !willReplace ? keptPhotos.length
+      : replaceAll ? files.length
+      : keptPhotos.length + files.length;
+
+    if(effectiveCount < 1){ toast("請至少附上一張照片"); return; }
+    if(board === "reading" && count > 1 && effectiveCount !== count){
+      toast("這筆算 " + count + " 篇，照片需要剛好 " + count + " 張（目前 " + effectiveCount + " 張）");
+      return;
+    }
+
+    submitBtn.disabled = true; submitBtn.textContent = "送出中…";
+    var jobs = files.map(compressImage);
+    if(isEdit && willReplace && !replaceAll){
+      jobs = keptPhotos.map(fetchExistingPhoto).concat(jobs);
+    }
+    Promise.all(jobs).then(function(photos){
+      if(!isEdit){
+        return api("addRecord", {board: board, member: member, date: date, title: title, note: note, count: count, photos: photos});
+      }
+      return api("updateRecord", {
+        id: rec.id, member: member, date: date, title: title, note: note, count: count,
+        photos: willReplace ? photos : [], replacePhotos: !!willReplace
+      });
+    }).then(function(saved){
+      upsertRecord(saved);
+      closeModal(); render();
+      toast(isEdit ? "已儲存修改 ✅" : "打卡成功 🎉");
+    }).catch(function(err){
+      submitBtn.disabled = false;
+      submitBtn.textContent = isEdit ? "儲存修改" : "送出打卡";
+      toast(err.message || "送出失敗，請稍後再試");
+    });
+  });
+}
+
+/* ===== 評論表單 ===== */
+function openCommentForm(rec){
+  openModal(
+    '<div class="row between"><h2>編輯評論</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
+    '<form id="comment-form">' +
+    '<label>字數<input type="number" id="c-words" min="0" step="1" value="' + esc(Number(rec.commentWordCount) || "") + '" placeholder="例如：350"></label>' +
+    '<label>簡易評論<textarea id="c-comment" placeholder="寫得好的地方…">' + esc(rec.comment || "") + "</textarea></label>" +
+    '<label>建議<textarea id="c-suggestion" placeholder="下次可以試試…">' + esc(rec.suggestion || "") + "</textarea></label>" +
+    '<p><button class="btn primary block" type="submit" id="c-submit">儲存評論</button></p></form>'
+  );
+  document.getElementById("comment-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var btn = document.getElementById("c-submit");
+    btn.disabled = true; btn.textContent = "儲存中…";
+    api("updateComment", {
+      id: rec.id,
+      wordCount: parseInt(document.getElementById("c-words").value, 10) || 0,
+      comment: document.getElementById("c-comment").value.trim(),
+      suggestion: document.getElementById("c-suggestion").value.trim()
+    }).then(function(saved){
+      upsertRecord(saved);
+      state.expandedComment[rec.id] = true;
+      closeModal(); render(); toast("評論已儲存 ✅");
+    }).catch(function(err){
+      btn.disabled = false; btn.textContent = "儲存評論";
+      toast(err.message || "儲存失敗，請稍後再試");
+    });
+  });
+}
+function playComment(rec){
+  if(!("speechSynthesis" in window)){ toast("這個瀏覽器不支援朗讀"); return; }
+  var parts = [];
+  if(Number(rec.commentWordCount) > 0) parts.push("字數 " + rec.commentWordCount + " 字。");
+  if(rec.comment) parts.push("簡易評論：" + rec.comment);
+  if(rec.suggestion) parts.push("建議：" + rec.suggestion);
+  if(!parts.length){ toast("還沒有評論可以播放"); return; }
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(parts.join(" "));
+  u.lang = "zh-TW"; u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+
+/* ===== 資源表單 ===== */
+function openResourceForm(res){
+  var isEdit = !!res;
+  openModal(
+    '<div class="row between"><h2>' + (isEdit ? "編輯資源" : "新增資源") + '</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
+    '<form id="resource-form">' +
+    '<label>標題<input type="text" id="r-title" value="' + esc(isEdit ? res.title : "") + '" placeholder="書單或網站名稱" required></label>' +
+    '<label>連結<input type="url" id="r-url" value="' + esc(isEdit ? res.url : "") + '" placeholder="https://…"></label>' +
+    '<label>備註<textarea id="r-note" placeholder="適合誰？怎麼使用？">' + esc(isEdit ? res.note : "") + "</textarea></label>" +
+    '<p><button class="btn primary block" type="submit" id="r-submit">儲存</button></p></form>'
+  );
+  document.getElementById("resource-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var btn = document.getElementById("r-submit");
+    btn.disabled = true; btn.textContent = "儲存中…";
+    var payload = {
+      title: document.getElementById("r-title").value.trim(),
+      url: document.getElementById("r-url").value.trim(),
+      note: document.getElementById("r-note").value.trim()
+    };
+    if(isEdit) payload.id = res.id;
+    api("saveResource", payload).then(function(saved){
+      if(saved && saved.id){
+        var i = state.resources.findIndex(function(r){ return String(r.id) === String(saved.id); });
+        if(i >= 0) state.resources[i] = saved; else state.resources.push(saved);
+      }
+      closeModal(); render(); toast("資源已儲存 ✅");
+    }).catch(function(err){
+      btn.disabled = false; btn.textContent = "儲存";
+      toast(err.message || "儲存失敗，請稍後再試");
+    });
+  });
+}
+
+/* ===== 成員管理 ===== */
+function openMemberManage(){
+  var rows = state.members.map(function(m, i){
+    return '<div class="member-row"><input type="text" id="member-name-' + i + '" value="' + esc(m) + '">' +
+      '<button class="btn small" data-rename="' + i + '">改名</button>' +
+      '<button class="btn small danger" data-remove="' + i + '">移除</button></div>';
+  }).join("");
+  openModal(
+    '<div class="row between"><h2>成員管理</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
+    '<form id="add-member-form"><label>新增成員<input type="text" id="new-member" placeholder="輸入新成員名字"></label>' +
+    '<p><button class="btn primary block" type="submit">＋ 新增成員</button></p></form>' +
+    '<div class="dashed"></div>' + rows
+  );
+  document.getElementById("add-member-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var name = document.getElementById("new-member").value.trim();
+    if(!name){ toast("請輸入名字"); return; }
+    memberAction("addMember", {name: name}, "已新增成員 ✅");
+  });
+  document.querySelectorAll("[data-rename]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var i = Number(btn.getAttribute("data-rename"));
+      var newName = document.getElementById("member-name-" + i).value.trim();
+      if(!newName){ toast("名字不能空白"); return; }
+      if(newName === state.members[i]){ toast("名字沒有變更"); return; }
+      memberAction("renameMember", {oldName: state.members[i], newName: newName}, "已改名 ✅");
+    });
+  });
+  document.querySelectorAll("[data-remove]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var name = state.members[Number(btn.getAttribute("data-remove"))];
+      if(!confirm("確定要移除成員「" + name + "」嗎？")) return;
+      memberAction("removeMember", {name: name}, "已移除成員");
+    });
+  });
+}
+function memberAction(action, payload, okMsg){
+  api(action, payload).then(function(data){
+    if(data && Array.isArray(data.members)) state.members = data.members;
+    render(); openMemberManage(); toast(okMsg);
+  }).catch(function(err){ toast(err.message || "操作失敗，請稍後再試"); });
+}
+
+/* ===== 更換暱稱 ===== */
+function openNicknameForm(){
+  openModal(
+    '<div class="row between"><h2>更換暱稱</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
+    '<form id="nickname-form"><label>你的暱稱<input type="text" id="nickname-input" value="' + esc(state.nickname) + '" required></label>' +
+    '<p><button class="btn primary block" type="submit">儲存暱稱</button></p></form>'
+  );
+  document.getElementById("nickname-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var name = document.getElementById("nickname-input").value.trim();
+    if(!name){ toast("請輸入暱稱"); return; }
+    state.nickname = name;
+    localStorage.setItem("studyboard_nickname", name);
+    closeModal(); render(); toast("暱稱已更新 ✅");
+  });
+}
+
+/* ===== 照片放大 ===== */
+function openLightbox(rec, idx){
+  var photos = (rec.photos || []).filter(function(p){ return safeUrl(p.full) || safeUrl(p.thumb); });
+  if(!photos.length) return;
+  var i = Math.min(Math.max(idx || 0, 0), photos.length - 1);
+  function draw(){
+    var src = safeUrl(photos[i].full) || safeUrl(photos[i].thumb);
+    document.getElementById("overlay").innerHTML =
+      '<div class="lightbox"><img src="' + esc(src) + '" alt="打卡照片放大">' +
+      '<div class="bar"><button id="lb-prev">‹ 上一張</button><span>' + (i + 1) + " / " + photos.length + '</span>' +
+      '<button id="lb-next">下一張 ›</button><button id="lb-close">關閉 ✕</button></div></div>';
+    document.getElementById("lb-close").addEventListener("click", closeModal);
+    document.getElementById("lb-prev").addEventListener("click", function(){ i = (i - 1 + photos.length) % photos.length; draw(); });
+    document.getElementById("lb-next").addEventListener("click", function(){ i = (i + 1) % photos.length; draw(); });
+  }
+  draw();
+}
+
+/* ===== 主渲染與事件 ===== */
+function render(keepScroll){
+  if(state.loading){
+    document.getElementById("app").innerHTML = '<div class="loading">載入中…</div>';
+    return;
+  }
+  if(!state.nickname){ renderGate(); return; }
+  if(state.view === "board" && state.board === "reading") renderReading();
+  else if(state.view === "board") renderGeneric(state.board);
+  else renderHome();
+  if(!keepScroll) window.scrollTo(0, 0);
+}
+
+document.addEventListener("click", function(e){
+  var el = e.target.closest("[data-action]");
+  if(!el) return;
+  var action = el.getAttribute("data-action");
+  if(action === "retry") bootstrap();
+  else if(action === "close-modal") closeModal();
+  else if(action === "change-nickname") openNicknameForm();
+  else if(action === "tab"){ state.tab = el.getAttribute("data-tab"); render(); }
+  else if(action === "home"){ state.view = "home"; state.board = null; render(); }
+  else if(action === "open-board"){
+    state.board = el.getAttribute("data-board"); state.view = "board";
+    if(state.board === "reading"){ state.weekStart = mondayOf(todayTW()); state.filter = "all"; }
+    render();
+  }
+  else if(action === "copy-monthly") copyText(monthlyReportText(), "本月戰報已複製 📋");
+  else if(action === "copy-weekly") copyText(weeklyReportText(), "本週戰報已複製 📋");
+  else if(action === "week-prev"){ state.weekStart = addDays(state.weekStart, -7); render(true); }
+  else if(action === "week-next"){
+    var next = addDays(state.weekStart, 7);
+    if(next <= mondayOf(todayTW())){ state.weekStart = next; render(true); }
+  }
+  else if(action === "filter"){ state.filter = el.getAttribute("data-filter"); render(true); }
+  else if(action === "toggle-expand"){
+    var m = el.getAttribute("data-member");
+    state.expanded[m] = !state.expanded[m]; render(true);
+  }
+  else if(action === "member-manage") openMemberManage();
+  else if(action === "add-record") openRecordForm(el.getAttribute("data-board"), el.getAttribute("data-member") || null, null);
+  else if(action === "edit-record"){
+    var rec = findRecord(el.getAttribute("data-id"));
+    if(rec) openRecordForm(rec.board, rec.member, rec);
+  }
+  else if(action === "delete-record"){
+    var r2 = findRecord(el.getAttribute("data-id"));
+    if(!r2) return;
+    if(!confirm("確定要刪除這筆打卡嗎？刪掉就找不回來囉。")) return;
+    el.disabled = true;
+    api("deleteRecord", {id: r2.id}).then(function(){
+      state.records = state.records.filter(function(r){ return String(r.id) !== String(r2.id); });
+      render(); toast("已刪除這筆打卡");
+    }).catch(function(err){ el.disabled = false; toast(err.message || "刪除失敗，請稍後再試"); });
+  }
+  else if(action === "photo"){
+    var r3 = findRecord(el.getAttribute("data-id"));
+    if(r3) openLightbox(r3, Number(el.getAttribute("data-idx")) || 0);
+  }
+  else if(action === "toggle-comment"){
+    var id = el.getAttribute("data-id");
+    state.expandedComment[id] = !state.expandedComment[id]; render(true);
+  }
+  else if(action === "edit-comment"){
+    var r4 = findRecord(el.getAttribute("data-id"));
+    if(r4) openCommentForm(r4);
+  }
+  else if(action === "play-comment"){
+    var r5 = findRecord(el.getAttribute("data-id"));
+    if(r5) playComment(r5);
+  }
+  else if(action === "add-resource") openResourceForm(null);
+  else if(action === "edit-resource"){
+    var res = state.resources.find(function(r){ return String(r.id) === String(el.getAttribute("data-id")); });
+    if(res) openResourceForm(res);
+  }
+  else if(action === "delete-resource"){
+    var res2 = state.resources.find(function(r){ return String(r.id) === String(el.getAttribute("data-id")); });
+    if(!res2) return;
+    if(!confirm("確定要刪除資源「" + (res2.title || "") + "」嗎？")) return;
+    el.disabled = true;
+    api("deleteResource", {id: res2.id}).then(function(){
+      state.resources = state.resources.filter(function(r){ return String(r.id) !== String(res2.id); });
+      render(); toast("已刪除資源");
+    }).catch(function(err){ el.disabled = false; toast(err.message || "刪除失敗，請稍後再試"); });
+  }
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape") closeModal();
+});
+
+state.weekStart = mondayOf(todayTW());
+bootstrap();
+</script>
+</body>
+</html>
