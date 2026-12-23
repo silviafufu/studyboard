@@ -158,8 +158,9 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:10px 18px;font-weight:900;font-size:16px;min-width:92px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;background:var(--deep);color:#fff;border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 audio{width:100%;margin-top:8px}
-.audio-play{width:100%;margin-top:8px;font-size:16px;padding:12px}
+.audio-play{margin-top:6px;font-size:14px;padding:6px 18px}
 .idiom{padding:12px 0;border-top:1px dashed var(--line)}
+.idiom-title{font-size:23px;font-weight:900;color:var(--deep);letter-spacing:.03em;line-height:1.3}
 .idiom:first-of-type{border-top:none}
 a{color:var(--green2);font-weight:800;word-break:break-all}
 .empty{text-align:center;color:var(--muted);padding:22px 10px;font-weight:700}
@@ -631,7 +632,7 @@ function playSiteAudio(base, btn){
 function resourcesHtml(){
   var idioms = state.idioms.slice().sort(function(a,b){ return String(b.date) < String(a.date) ? -1 : 1; });
   var idiomHtml = idioms.length ? idioms.map(function(it){
-    return '<div class="idiom"><div class="row between"><strong>' + esc(it.title || "成語小故事") + '</strong>' +
+    return '<div class="idiom"><div class="row between"><span class="idiom-title">' + esc(it.title || "成語小故事") + '</span>' +
       '<span class="pill cream">' + esc(it.date || "") + "</span></div>" +
       (it.file ? siteAudioHtml(it.file) :
         (safeUrl(it.url) ? '<audio controls preload="none" src="' + esc(safeUrl(it.url)) + '"></audio>' : '<div class="muted small">音檔尚未提供</div>')) +
