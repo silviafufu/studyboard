@@ -46,7 +46,6 @@ input[type=text],input[type=number],input[type=date],input[type=url],select,text
 textarea{min-height:84px;resize:vertical}
 label{display:block;font-weight:800;margin:14px 0 0}
 label .hint{font-weight:400;color:var(--muted);font-size:13px}
-.gate{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
 .week-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;font-weight:900}
 .week-nav button{width:42px;height:42px;border-radius:50%;background:#fff;border:var(--border);font-size:20px;font-weight:900;box-shadow:2px 2px 0 var(--ink)}
 .big-num{font-size:52px;font-weight:900;line-height:1;color:var(--green)}
@@ -267,27 +266,6 @@ function thumbsHtml(rec){
   }).join("") + "</div>";
 }
 
-/* ===== 暱稱進入 ===== */
-function renderGate(){
-  var options = state.members.map(function(m){ return '<option value="' + esc(m) + '">'; }).join("");
-  document.getElementById("app").innerHTML =
-    '<div class="gate"><div class="card pink">' +
-    '<span class="pill">學習打卡看板</span>' +
-    "<h1>誰在打卡？</h1><p class=\"muted\">輸入你的暱稱，就可以開始打卡囉。</p>" +
-    '<form id="gate-form"><label>你的暱稱<input type="text" id="gate-name" list="gate-members" placeholder="例如：阿尼🐒" autocomplete="off" required></label>' +
-    '<datalist id="gate-members">' + options + "</datalist>" +
-    '<p><button class="btn primary block" type="submit">進入看板</button></p></form>' +
-    "</div></div>";
-  document.getElementById("gate-form").addEventListener("submit", function(e){
-    e.preventDefault();
-    var name = document.getElementById("gate-name").value.trim();
-    if(!name){ toast("請先輸入暱稱"); return; }
-    state.nickname = name;
-    localStorage.setItem("studyboard_nickname", name);
-    render();
-  });
-}
-
 /* ===== 總入口 ===== */
 function monthlyStats(){
   var ym = todayTW().slice(0,7);
@@ -367,8 +345,9 @@ function renderHome(){
     '<span class="pill">LEARNING BOARD</span>' +
     "<h1>學習打卡看板</h1>" +
     '<p class="muted" style="margin:4px 0">打卡、找書單、看戰報，都從這裡開始。</p>' +
-    '<div class="row between" style="margin-top:10px"><strong>' + esc(state.nickname) + ' 打卡中</strong>' +
-    '<button class="btn small" data-action="change-nickname">更換暱稱</button></div>' +
+    '<div class="row between" style="margin-top:10px"><strong>' +
+    (state.nickname ? esc(state.nickname) + ' 打卡中' : '直接選看板打卡，上傳者打卡時再選') + '</strong>' +
+    '<button class="btn small" data-action="change-nickname">' + (state.nickname ? '更換暱稱' : '設定暱稱（選填）') + '</button></div>' +
     backendBanner() +
     '<div class="tabs">' +
       '<button data-action="tab" data-tab="daily" class="' + (state.tab==="daily"?"on":"") + '">每日打卡</button>' +
@@ -534,7 +513,8 @@ function closeModal(){ document.getElementById("overlay").innerHTML = ""; }
 function memberOptions(selected){
   var names = state.members.slice();
   if(selected && names.indexOf(selected) < 0) names.unshift(selected);
-  return names.map(function(m){
+  var placeholder = selected ? "" : '<option value="" selected>請選擇上傳者</option>';
+  return placeholder + names.map(function(m){
     return '<option value="' + esc(m) + '"' + (m === selected ? " selected" : "") + ">" + esc(m) + "</option>";
   }).join("");
 }
@@ -580,7 +560,7 @@ function openRecordForm(board, presetMember, rec){
   var keptPhotos = isEdit && Array.isArray(rec.photos) ? rec.photos.slice() : [];
   var photosTouched = false;
   var defaultMember = presetMember || (isEdit ? rec.member :
-    (state.members.indexOf(state.nickname) >= 0 ? state.nickname : state.members[0]));
+    (state.members.indexOf(state.nickname) >= 0 ? state.nickname : ""));
   var today = todayTW();
 
   var fields = '<label>上傳者<select id="f-member">' + memberOptions(defaultMember) + "</select></label>";
@@ -646,6 +626,7 @@ function openRecordForm(board, presetMember, rec){
     e.preventDefault();
     var submitBtn = document.getElementById("f-submit");
     var member = document.getElementById("f-member").value;
+    if(!member){ toast("請選擇上傳者"); return; }
     var title = (document.getElementById("f-title") || {}).value || "";
     var noteEl = document.getElementById("f-note");
     var note = noteEl ? noteEl.value.trim() : (isEdit ? (rec.note || "") : "");
@@ -823,17 +804,17 @@ function memberAction(action, payload, okMsg){
 /* ===== 更換暱稱 ===== */
 function openNicknameForm(){
   openModal(
-    '<div class="row between"><h2>更換暱稱</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
-    '<form id="nickname-form"><label>你的暱稱<input type="text" id="nickname-input" value="' + esc(state.nickname) + '" required></label>' +
+    '<div class="row between"><h2>設定暱稱（選填）</h2><button class="btn small" data-action="close-modal">✕</button></div>' +
+    '<form id="nickname-form"><label>你的暱稱 <span class="hint">（不填也可以打卡；留空儲存會清除）</span><input type="text" id="nickname-input" value="' + esc(state.nickname) + '" placeholder="例如：阿尼🐒"></label>' +
     '<p><button class="btn primary block" type="submit">儲存暱稱</button></p></form>'
   );
   document.getElementById("nickname-form").addEventListener("submit", function(e){
     e.preventDefault();
     var name = document.getElementById("nickname-input").value.trim();
-    if(!name){ toast("請輸入暱稱"); return; }
     state.nickname = name;
-    localStorage.setItem("studyboard_nickname", name);
-    closeModal(); render(); toast("暱稱已更新 ✅");
+    if(name) localStorage.setItem("studyboard_nickname", name);
+    else localStorage.removeItem("studyboard_nickname");
+    closeModal(); render(); toast(name ? "暱稱已更新 ✅" : "已清除暱稱，不填也可以打卡 ✅");
   });
 }
 
@@ -861,7 +842,6 @@ function render(keepScroll){
     document.getElementById("app").innerHTML = '<div class="loading">載入中…</div>';
     return;
   }
-  if(!state.nickname){ renderGate(); return; }
   if(state.view === "board" && state.board === "reading") renderReading();
   else if(state.view === "board") renderGeneric(state.board);
   else renderHome();
