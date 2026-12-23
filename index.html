@@ -107,15 +107,16 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .status-chip.missing{background:#fde8e8;color:#a33}
 .status-chip.late{background:#eee;color:#777}
 /* ===== 非每週必填看板：總覽＋明細 ===== */
-.simple-head{background:var(--board-bg);border-radius:24px;padding:16px;margin:0 0 14px;box-shadow:var(--shadow)}
-.simple-head .home-btn{background:rgba(255,255,255,.78);border:none;border-radius:13px;padding:7px 14px;font-weight:800;color:var(--board-ink)}
-.simple-head h2{font-size:26px;color:var(--board-ink);margin:12px 0 4px;line-height:1.25}
-.simple-head .slogan{color:var(--board-ink);opacity:.82;margin:0 0 14px}
-.simple-head .add-btn{background:var(--board-accent);color:#fff;border:none;border-radius:15px;padding:11px 18px;font-weight:900}
-.overview-box{background:rgba(255,255,255,.82);border-radius:18px;padding:14px;margin-top:16px}
-.overview-box h3{color:var(--board-ink);margin-bottom:4px}
-.overview-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.overview-tag{background:var(--board-chip);color:var(--board-ink);border-radius:999px;padding:6px 13px;font-weight:800}
+.simple-head{background:var(--board-bg);border-radius:22px;padding:14px 16px;margin:0 0 14px;box-shadow:0 6px 18px rgba(90,70,50,.08)}
+.simple-head .head-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.simple-head .home-btn{background:rgba(255,255,255,.85);border:none;border-radius:999px;padding:7px 14px;font-weight:800;color:var(--board-ink)}
+.simple-head h2{font-size:22px;color:var(--board-ink);margin:12px 0 2px;line-height:1.25}
+.simple-head .slogan{color:var(--board-ink);opacity:.75;font-size:14px;margin:0}
+.simple-head .add-btn{background:var(--board-accent);color:#fff;border:none;border-radius:999px;padding:9px 16px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px rgba(90,70,50,.15)}
+.overview-box{background:rgba(255,255,255,.72);border-radius:16px;padding:12px 14px;margin-top:14px}
+.overview-box h3{color:var(--board-ink);font-size:15px;margin:0}
+.overview-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.overview-tag{background:#fff;color:var(--board-ink);border:1px solid var(--board-chip);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:700}
 .detail-title{font-size:21px;font-weight:900;color:var(--deep);border-left:6px solid var(--board-accent);padding-left:10px;margin:18px 0 4px}
 .detail-card{background:#fff;border:1px solid var(--line);border-top:5px solid var(--board-accent);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
 .detail-card .uploader{font-size:20px;font-weight:900;color:var(--deep)}
@@ -177,11 +178,11 @@ var CONFIG_IDIOMS = Array.isArray(CONFIG.idioms) ? CONFIG.idioms : [];
 var DEFAULT_MEMBERS = ["Silviaaa","吱吱💩","如媛","妙麗🎨","愛蜜莉🐯-ISTP-T","旅小佳","曾欣恩","阿尼🐒","Aiti","Amanda","Amanda(Yun)","Clare👣","Iris🌈✨","JiaYi","lilblack","Lynn琳","sofilai","Yifen","♡ ෆ 咕咕寶🧸","🫧沛語💫☄️"];
 var BOARDS = {
   reading:{name:"閱讀打卡看板",displayName:"閱讀測驗每週打卡看板",emoji:"📖",tab:"daily",unit:"篇",goal:2,doneVerb:"已完讀",totalLabel:"全群總篇數",expandLabel:"展開閱讀紀錄"},
-  composition:{name:"作文打卡看板",displayName:"作文打卡看板",emoji:"✏️",slogan:"寫完一篇，就留下一筆成長紀錄。",tab:"daily",unit:"篇",titleLabel:"篇名",theme:{bg:"#efe9f7",accent:"#65479b",chip:"#e7ddf7",ink:"#46306e"}},
-  math:{name:"數學打卡看板",displayName:"數學打卡看板",emoji:"🔢",slogan:"每天練一點，數學越來越順。",tab:"daily",unit:"次",titleLabel:"練習簡述",theme:{bg:"#e3eefb",accent:"#2f639e",chip:"#d7e7f8",ink:"#234a73"}},
-  zhFinished:{name:"中文完本",displayName:"中文完本",emoji:"📚",desc:"記下讀完的中文書或寫完的冊本",slogan:"讀完一本，就留下一筆紀錄。",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fbe7ee",accent:"#a34a6b",chip:"#f8dbe6",ink:"#74334c"}},
-  enFinished:{name:"英文完本",displayName:"英文完本",emoji:"🌍",desc:"記下讀完的英文書或寫完的冊本",slogan:"Finish a book, keep the record.",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fdf3d8",accent:"#94711c",chip:"#f8e9bd",ink:"#66500f"}},
-  mathFinished:{name:"數學完本",displayName:"數學完本",emoji:"🧮",desc:"記下寫完的數學練習冊",slogan:"寫完一本，成就感滿滿。",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fdeadd",accent:"#a85b24",chip:"#fadfc9",ink:"#74401b"}}
+  composition:{name:"作文打卡看板",displayName:"作文打卡看板",emoji:"✏️",slogan:"寫完一篇，就留下一筆成長紀錄。",tab:"daily",unit:"篇",titleLabel:"篇名",theme:{bg:"#efe9f7",accent:"#8a6fc0",chip:"#e7ddf7",ink:"#46306e"}},
+  math:{name:"數學打卡看板",displayName:"數學打卡看板",emoji:"🔢",slogan:"每天練一點，數學越來越順。",tab:"daily",unit:"次",titleLabel:"練習簡述",theme:{bg:"#e3eefb",accent:"#5b8cc0",chip:"#d7e7f8",ink:"#234a73"}},
+  zhFinished:{name:"中文完本",displayName:"中文完本",emoji:"📚",desc:"記下讀完的中文書或寫完的冊本",slogan:"讀完一本，就留下一筆紀錄。",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fbe7ee",accent:"#c47a97",chip:"#f8dbe6",ink:"#74334c"}},
+  enFinished:{name:"英文完本",displayName:"英文完本",emoji:"🌍",desc:"記下讀完的英文書或寫完的冊本",slogan:"Finish a book, keep the record.",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fdf3d8",accent:"#b8933f",chip:"#f8e9bd",ink:"#66500f"}},
+  mathFinished:{name:"數學完本",displayName:"數學完本",emoji:"🧮",desc:"記下寫完的數學練習冊",slogan:"寫完一本，成就感滿滿。",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fdeadd",accent:"#c98a52",chip:"#fadfc9",ink:"#74401b"}}
 };
 
 var state = {
@@ -699,10 +700,10 @@ function renderSimpleBoard(board){
   document.getElementById("app").innerHTML =
     '<div style="--board-bg:' + t.bg + ';--board-accent:' + t.accent + ';--board-chip:' + t.chip + ';--board-ink:' + t.ink + '">' +
     backendBanner() +
-    '<div class="simple-head"><button class="home-btn" data-action="home">回首頁</button>' +
-    "<h2>" + esc(b.displayName) + "</h2>" +
+    '<div class="simple-head"><div class="head-row"><button class="home-btn" data-action="home">← 回首頁</button>' +
+    '<button class="add-btn" data-action="add-record" data-board="' + board + '">＋ 新增打卡</button></div>' +
+    "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2>" +
     '<p class="slogan">' + esc(b.slogan || "") + "</p>" +
-    '<button class="add-btn" data-action="add-record" data-board="' + board + '">＋ 新增打卡</button>' +
     '<div class="overview-box"><h3>打卡總覽</h3><div class="overview-tags">' + tags + "</div></div></div>" +
     '<div class="detail-title">打卡明細</div>' + details +
     '<div class="fixed-bar"><div class="inner">' +
