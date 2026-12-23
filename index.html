@@ -181,7 +181,7 @@ var API_URL = (CONFIG.apiUrl || "").trim();
 var CONFIG_IDIOMS = Array.isArray(CONFIG.idioms) ? CONFIG.idioms : [];
 var DEFAULT_MEMBERS = ["Silviaaa","吱吱💩","如媛","妙麗🎨","愛蜜莉🐯-ISTP-T","旅小佳","曾欣恩","阿尼🐒","Aiti","Amanda","Amanda(Yun)","Clare👣","Iris🌈✨","JiaYi","lilblack","Lynn琳","sofilai","Yifen","♡ ෆ 咕咕寶🧸","🫧沛語💫☄️"];
 var BOARDS = {
-  reading:{name:"閱讀打卡看板",displayName:"閱讀測驗每週打卡看板",emoji:"📖",tab:"daily",unit:"篇",goal:2,doneVerb:"已完讀",totalLabel:"全群總篇數",expandLabel:"展開閱讀紀錄"},
+  reading:{name:"閱讀打卡看板",displayName:"閱讀測驗每週打卡看板",emoji:"📖",tab:"daily",unit:"篇",goal:1,doneVerb:"已完讀",totalLabel:"全群總篇數",expandLabel:"展開閱讀紀錄"},
   composition:{name:"作文打卡看板",displayName:"作文打卡看板",emoji:"✏️",slogan:"寫完一篇，就留下一筆成長紀錄。",tab:"daily",unit:"篇",titleLabel:"篇名",theme:{bg:"#efe9f7",accent:"#8a6fc0",chip:"#e7ddf7",ink:"#46306e"}},
   math:{name:"數學打卡看板",displayName:"數學打卡看板",emoji:"🔢",slogan:"每天練一點，數學越來越順。",tab:"daily",unit:"次",titleLabel:"練習簡述",theme:{bg:"#e3eefb",accent:"#5b8cc0",chip:"#d7e7f8",ink:"#234a73"}},
   zhFinished:{name:"中文完本",displayName:"中文完本",emoji:"📚",desc:"記下讀完的中文書或寫完的冊本",slogan:"讀完一本，就留下一筆紀錄。",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fbe7ee",accent:"#c47a97",chip:"#f8dbe6",ink:"#74334c"}},
@@ -697,14 +697,14 @@ function renderHome(){
 /* ===== 打卡看板（閱讀／作文／數學／完本共用版面） ===== */
 var AVATAR_COLORS = ["#f6ddc9","#f3ecc8","#d9ecd2","#f9dede","#dde8f5","#eadff5"];
 function weeklyReportText(board){
-  var b = BOARDS[board], goal = boardGoal(board);
+  var b = BOARDS[board];
   var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
   var dl = readingDeadlines(ws), phase = readingPhase(ws);
   var lists = {ontime: [], makeup: [], missing: []}, total = 0;
   state.members.forEach(function(m){
     var st = readingWeekStats(m, ws); total += st.count;
     /* 未交／待加油名單只列名字，不顯示篇數；準時／補交保留篇數。 */
-    lists[st.status].push(st.status === "missing" ? m : m + "（" + st.count + "/" + goal + " 篇）");
+    lists[st.status].push(st.status === "missing" ? m : m + "（" + st.count + " 篇）");
   });
   var missingLabel = phase === "ontime" ? "待加油" : "未交";
   return [b.emoji + " " + b.displayName + "戰報",
@@ -776,7 +776,7 @@ function renderSimpleBoard(board){
 }
 function renderBoard(board){
   if(board !== "reading"){ renderSimpleBoard(board); return; }
-  var b = BOARDS[board], goal = boardGoal(board);
+  var b = BOARDS[board];
   var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
   var isCurrent = ws >= mondayOf(todayTW());
   var dl = readingDeadlines(ws), phase = readingPhase(ws);
@@ -821,7 +821,7 @@ function renderBoard(board){
           : '<button class="checkin-btn" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">點我打卡</button>') +
       "</div>" +
       '<div class="member-meta">🔥 連勝 ' + x.streak + " 週" +
-      (!x.done ? "・已讀 " + x.count + "/" + goal + " 篇" +
+      (!x.done ?
         (phase === "makeup" ? '<span class="status-chip missing">未交・補交至 ' + md(dl.makeup) + "</span>"
           : phase === "final" ? '<span class="status-chip missing">未交</span>' : "") : "") +
       (x.last ? '<div class="recent">最近打卡：' + esc(fmtDateTime(x.last)) + "</div>" : "") +
@@ -1007,7 +1007,7 @@ function openRecordForm(board, presetMember, rec){
     fields += '<label>篇名 <span class="hint">（算 1 篇時必填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀了哪一篇？"></label>' +
       '<label>一句心得 <span class="hint">（選填）</span><input type="text" id="f-note" value="' + esc(isEdit ? stripPhotoKeys(rec.note) : "") + '" placeholder="用一句話說說感想"></label>' +
       '<label>這筆算幾篇？<input type="number" id="f-count" min="1" step="1" value="' + esc(isEdit ? (Number(rec.count) || 1) : 1) + '"></label>' +
-      '<p class="muted small">算 2 篇以上時，照片張數必須和篇數一樣多喔。</p>';
+      '<p class="muted small">算多篇時，照片張數必須和篇數一樣多喔。</p>';
   } else if(board === "composition"){
     fields += '<label>作文題目<input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="這次寫什麼題目？"></label>';
   } else if(board === "math"){
