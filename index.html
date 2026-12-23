@@ -78,19 +78,28 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .filter-row .btn{flex:1;padding:14px 6px;border-radius:16px;font-size:17px;border:2px solid transparent}
 .filter-row .btn.active{border-color:var(--deep)}
 /* 閱讀儀表板縮小版 */
-.dash.compact{top:6px;border-radius:20px;padding:12px 14px;margin-bottom:12px}
-.dash.compact .home-btn{padding:5px 12px;border-radius:11px;font-size:14px}
-.dash.compact h2{font-size:20px;margin:8px 0 2px}
-.dash.compact .week-nav{margin:6px 0 2px;font-size:15px}
-.dash.compact .week-nav button{width:36px;height:36px;flex-basis:36px;border-radius:12px;font-size:17px}
-.dash.compact .dash-stats{margin-top:4px}
-.dash.compact .big-num{font-size:38px}
-.dash.compact .big-unit{font-size:15px}
-.dash.compact .dash-total-label{font-size:14px;margin-top:0}
-.dash.compact .dash-side{font-size:14px}
-.dash.compact .dash-side .rate{font-size:15px}
-.dash.compact .progress{height:8px;margin:8px 0}
-.dash.compact .filter-row .btn{padding:9px 6px;border-radius:13px;font-size:15px}
+.dash.compact{top:6px;border-radius:18px;padding:9px 12px;margin-bottom:12px}
+.dash.compact .dash-head{display:flex;align-items:center;gap:8px}
+.dash.compact .home-btn{padding:3px 10px;border-radius:10px;font-size:13px;white-space:nowrap}
+.dash.compact h2{font-size:18px;margin:0;line-height:1.2}
+.dash.compact .week-nav{margin:5px 0 0;font-size:14px}
+.dash.compact .week-nav button{width:30px;height:30px;flex-basis:30px;border-radius:10px;font-size:15px}
+.dash.compact .dash-stats{margin-top:2px;align-items:center}
+.dash.compact .big-num{font-size:30px}
+.dash.compact .big-unit{font-size:14px}
+.dash.compact .dash-total-label{font-size:13px;margin-top:0}
+.dash.compact .dash-side{font-size:13px;line-height:1.35}
+.dash.compact .dash-side .rate{font-size:14px}
+.dash.compact .progress{height:6px;margin:6px 0}
+.dash.compact .filter-row{gap:6px}
+.dash.compact .filter-row .btn{flex:1;padding:6px 2px;border-radius:11px;font-size:13px}
+.dash.compact .filter-row .btn.makeup{background:#fdeec9;color:#7a5a12;border-color:#fdeec9}
+.dash.compact .settle-line{font-size:12px;color:var(--deep);opacity:.85;margin-top:6px;text-align:center}
+.status-chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900;vertical-align:2px;margin-left:4px}
+.status-chip.ontime{background:#d9ecd2;color:var(--deep)}
+.status-chip.makeup{background:#fdeec9;color:#7a5a12}
+.status-chip.missing{background:#fde8e8;color:#a33}
+.status-chip.late{background:#eee;color:#777}
 /* ===== 非每週必填看板：總覽＋明細 ===== */
 .simple-head{background:var(--board-bg);border-radius:24px;padding:16px;margin:0 0 14px;box-shadow:var(--shadow)}
 .simple-head .home-btn{background:rgba(255,255,255,.78);border:none;border-radius:13px;padding:7px 14px;font-weight:800;color:var(--board-ink)}
@@ -335,11 +344,63 @@ function boardRecords(board){
     });
 }
 function boardGoal(board){ return BOARDS[board].goal || 1; }
+/* ===== 閱讀板週結算規則（只針對閱讀板） =====
+   週定義：週一～週日（例：第51週 12/14-12/20、第52週 12/21-12/27）。
+   紀錄歸屬週由紀錄日期決定（打卡表單帶入目前檢視週）。
+   準時繳交：送出時間到該週下一個週一 23:59 為止（第51週到 12/21 23:59），週二結算。
+   補交期：之後到再下一個週一 23:59（第51週補交到 12/28 23:59），
+           補交期內繳的算補交、列入下週結算。
+   補交期過才送出的不列入該週結算（未交）。 */
+function readingDeadlines(weekStart){
+  return {onTime: addDays(weekStart, 7), makeup: addDays(weekStart, 14), settle: addDays(weekStart, 8)};
+}
+function submittedDateTW(rec){
+  if(rec && rec.createdAt){
+    var d = new Date(rec.createdAt);
+    if(!isNaN(d)) return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+  }
+  return String((rec && rec.date) || "").slice(0,10);
+}
+function readingTiming(rec, weekStart){
+  var dl = readingDeadlines(weekStart), submitted = submittedDateTW(rec);
+  if(submitted <= dl.onTime) return "ontime";
+  if(submitted <= dl.makeup) return "makeup";
+  return "late";
+}
+function readingPhase(weekStart){
+  var dl = readingDeadlines(weekStart), today = todayTW();
+  if(today <= dl.onTime) return "ontime";   /* 還可準時繳交 */
+  if(today <= dl.makeup) return "makeup";   /* 週二已結算，補交期中 */
+  return "final";                           /* 補交期已過，結算定案 */
+}
+function readingWeekStats(member, weekStart){
+  var end = addDays(weekStart, 6), goal = boardGoal("reading");
+  var recs = boardRecords("reading").filter(function(r){
+    return r.member === member && r.date >= weekStart && r.date <= end;
+  });
+  var onTime = 0, makeup = 0, late = 0;
+  recs.forEach(function(r){
+    var c = Number(r.count) || 0, t = readingTiming(r, weekStart);
+    if(t === "ontime") onTime += c; else if(t === "makeup") makeup += c; else late += c;
+  });
+  var effective = onTime + makeup;
+  var status = onTime >= goal ? "ontime" : (effective >= goal ? "makeup" : "missing");
+  var last = recs.length ? recs.map(function(r){ return r.createdAt || r.date; }).sort().pop() : "";
+  return {recs: recs, onTime: onTime, makeup: makeup, late: late, count: effective,
+          done: effective >= goal, status: status, last: last};
+}
+function readingDefaultDate(weekStart, today){
+  var end = addDays(weekStart, 6);
+  if(today < weekStart) return weekStart;
+  if(today > end) return end;
+  return today;
+}
 function countInWeek(member, board, weekStart){
+  if(board === "reading") return readingWeekStats(member, weekStart).count;
   var end = addDays(weekStart, 6);
   return state.records.reduce(function(sum, r){
     if(r.board !== board || r.member !== member || r.date < weekStart || r.date > end) return sum;
-    return sum + (board === "reading" ? (Number(r.count) || 0) : 1);
+    return sum + 1;
   }, 0);
 }
 function streakWeeks(member, board, weekStart){
@@ -501,22 +562,32 @@ var AVATAR_COLORS = ["#f6ddc9","#f3ecc8","#d9ecd2","#f9dede","#dde8f5","#eadff5"
 function weeklyReportText(board){
   var b = BOARDS[board], goal = boardGoal(board);
   var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
-  var done = [], todo = [], total = 0;
+  var dl = readingDeadlines(ws), phase = readingPhase(ws);
+  var lists = {ontime: [], makeup: [], missing: []}, total = 0;
   state.members.forEach(function(m){
-    var c = countInWeek(m, board, ws); total += c;
-    if(c >= goal) done.push(m + "（" + c + " " + b.unit + "）");
-    else todo.push(m + "（" + c + "/" + goal + "）");
+    var st = readingWeekStats(m, ws); total += st.count;
+    lists[st.status].push(m + "（" + st.count + "/" + goal + " 篇）");
   });
+  var missingLabel = phase === "ontime" ? "待加油" : "未交";
   return [b.emoji + " " + b.displayName + "戰報",
     wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we),
-    "本週全群共 " + total + " " + b.unit,
-    "✅ 已完成 " + done.length + " 位：" + (done.join("、") || "尚無"),
-    "💪 待加油 " + todo.length + " 位：" + (todo.join("、") || "全員完成，太棒了！")].join("\n");
+    "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59（補交列入下週結算）",
+    "本週全群共 " + total + " 篇",
+    "✅ 準時 " + lists.ontime.length + " 位：" + (lists.ontime.join("、") || "尚無"),
+    "🕐 補交 " + lists.makeup.length + " 位：" + (lists.makeup.join("、") || "尚無"),
+    "💪 " + missingLabel + " " + lists.missing.length + " 位：" + (lists.missing.join("、") || "全員完成，太棒了！")].join("\n");
 }
 function recordItemHtml(board, r){
+  var timingChip = "";
+  if(board === "reading"){
+    var t = readingTiming(r, mondayOf(r.date));
+    timingChip = t === "ontime" ? '<span class="status-chip ontime">準時</span>'
+      : t === "makeup" ? '<span class="status-chip makeup">補交</span>'
+      : '<span class="status-chip late">逾期不計</span>';
+  }
   return '<div class="record" id="record-' + esc(r.id) + '"><div class="muted small">' +
     esc(fmtDateTime(r.createdAt || r.date)) +
-    (board === "reading" ? "・" + (Number(r.count) || 0) + " 篇" : "") + "</div>" +
+    (board === "reading" ? "・" + (Number(r.count) || 0) + " 篇" : "") + timingChip + "</div>" +
     (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
     (r.note ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(r.note) + "</div>" : "") +
     thumbsHtml(r) +
@@ -570,22 +641,22 @@ function renderBoard(board){
   var b = BOARDS[board], goal = boardGoal(board);
   var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
   var isCurrent = ws >= mondayOf(todayTW());
+  var dl = readingDeadlines(ws), phase = readingPhase(ws);
   var perMember = state.members.map(function(m, idx){
-    var recs = boardRecords(board).filter(function(r){
-      return r.member === m && r.date >= ws && r.date <= we;
-    });
-    var count = recs.reduce(function(s,r){
-      return s + (board === "reading" ? (Number(r.count) || 0) : 1);
-    }, 0);
-    var last = recs.length ? recs.map(function(r){ return r.createdAt || r.date; }).sort().pop() : "";
-    return {name: m, idx: idx, recs: recs, count: count, done: count >= goal,
-            last: last, streak: streakWeeks(m, board, ws)};
+    var st = readingWeekStats(m, ws);
+    return {name: m, idx: idx, recs: st.recs, count: st.count, done: st.done,
+            status: st.status, late: st.late, last: st.last,
+            streak: streakWeeks(m, board, ws)};
   });
   var total = perMember.reduce(function(s,x){ return s + x.count; }, 0);
   var doneN = perMember.filter(function(x){ return x.done; }).length;
+  var onTimeN = perMember.filter(function(x){ return x.status === "ontime"; }).length;
+  var makeupN = perMember.filter(function(x){ return x.status === "makeup"; }).length;
+  var missingN = perMember.length - onTimeN - makeupN;
+  var missingLabel = phase === "ontime" ? "待加油" : "未交";
   var rate = state.members.length ? Math.round(doneN / state.members.length * 100) : 0;
   var shown = perMember.filter(function(x){
-    return state.filter === "all" || (state.filter === "done" ? x.done : !x.done);
+    return state.filter === "all" || state.filter === x.status;
   });
 
   var memberCards = shown.length ? shown.map(function(x){
@@ -603,11 +674,14 @@ function renderBoard(board){
         esc(Array.from(String(x.name).trim())[0] || "?") + "</div>" +
       '<div class="grow"><span class="member-name">' + esc(x.name) + "</span></div>" +
       (x.done
-        ? '<span class="done-tag">✅ ' + b.doneVerb + "・" + x.count + " " + b.unit + "</span>"
+        ? '<span class="done-tag">✅ ' + b.doneVerb + "・" + x.count + " " + b.unit +
+          '<span class="status-chip ' + x.status + '">' + (x.status === "ontime" ? "準時" : "補交") + "</span></span>"
         : '<button class="checkin-btn" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">點我打卡</button>') +
       "</div>" +
       '<div class="member-meta">🔥 連勝 ' + x.streak + " 週" +
-      (!x.done && x.count > 0 ? "・已" + (board === "reading" ? "讀 " : "打卡 ") + x.count + "/" + goal + " " + b.unit : "") +
+      (!x.done ? "・已讀 " + x.count + "/" + goal + " 篇" +
+        (phase === "makeup" ? '<span class="status-chip missing">未交・補交至 ' + md(dl.makeup) + "</span>"
+          : phase === "final" ? '<span class="status-chip missing">未交</span>' : "") : "") +
       (x.last ? '<div class="recent">最近打卡：' + esc(fmtDateTime(x.last)) + "</div>" : "") +
       "</div>" +
       '<button class="expand-btn" data-action="toggle-expand" data-key="' + esc(key) + '">' +
@@ -617,8 +691,8 @@ function renderBoard(board){
   document.getElementById("app").innerHTML =
     backendBanner() +
     '<div class="dash compact">' +
-    '<button class="home-btn" data-action="home">← 回首頁</button>' +
-    "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2>" +
+    '<div class="dash-head"><button class="home-btn" data-action="home">← 回首頁</button>' +
+    "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2></div>" +
     '<div class="week-nav"><button data-action="week-prev" aria-label="上一週">←</button>' +
     "<span>" + wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we) + "</span>" +
     '<button data-action="week-next" aria-label="下一週"' + (isCurrent ? " disabled" : "") + ">→</button></div>" +
@@ -629,9 +703,14 @@ function renderBoard(board){
     '<div class="rate">完成率 ' + rate + "%</div></div></div>" +
     '<div class="progress"><div style="width:' + rate + '%"></div></div>' +
     '<div class="filter-row">' +
-    '<button class="btn green' + (state.filter === "done" ? " active" : "") + '" data-action="filter" data-filter="done">✓ 已完成 ' + doneN + " 位</button>" +
-    '<button class="btn beige' + (state.filter === "todo" ? " active" : "") + '" data-action="filter" data-filter="todo">待加油 ' + (state.members.length - doneN) + " 位</button></div>" +
-    "</div>" + memberCards +
+    '<button class="btn green' + (state.filter === "ontime" ? " active" : "") + '" data-action="filter" data-filter="ontime">✓ 準時 ' + onTimeN + " 位</button>" +
+    '<button class="btn makeup' + (state.filter === "makeup" ? " active" : "") + '" data-action="filter" data-filter="makeup">🕐 補交 ' + makeupN + " 位</button>" +
+    '<button class="btn beige' + (state.filter === "missing" ? " active" : "") + '" data-action="filter" data-filter="missing">' + missingLabel + " " + missingN + " 位</button></div>" +
+    '<div class="settle-line">' +
+      (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59・補交至 " + md(dl.makeup) + " 23:59"
+        : phase === "makeup" ? "週二結算完成・補交至 " + md(dl.makeup) + " 23:59（列入下週結算）"
+        : "已結算・補交截止 " + md(dl.makeup)) +
+    "</div></div>" + memberCards +
     '<div class="fixed-bar"><div class="inner">' +
     '<button class="btn" data-action="copy-weekly">一鍵複製群組戰報</button>' +
     '<button class="btn" data-action="member-manage">成員管理</button>' +
@@ -713,6 +792,34 @@ function fetchExistingPhoto(photo){
   });
 }
 
+/* ===== 照片防呆：重複照片排除 =====
+   以檔案內容 SHA-256 比對（改檔名也抓得到）；不支援時退回檔名+大小+修改時間。
+   後端照片只回 id、沒有檔名/雜湊，無法可靠比對歷史上傳，改以同成員同題目提醒防重複送出。 */
+function photoFileKey(file){
+  var fallback = "meta:" + (file.name || "") + "|" + (file.size || 0) + "|" + (file.lastModified || 0);
+  if(!(window.crypto && crypto.subtle && file.arrayBuffer)) return Promise.resolve(fallback);
+  return file.arrayBuffer().then(function(buf){
+    return crypto.subtle.digest("SHA-256", buf);
+  }).then(function(hash){
+    return "sha256:" + Array.prototype.map.call(new Uint8Array(hash), function(b){
+      return b.toString(16).padStart(2, "0");
+    }).join("");
+  }).catch(function(){ return fallback; });
+}
+function addSelectedFiles(existing, incoming){
+  var files = existing.slice(), keys = {}, duplicates = 0;
+  var chain = Promise.all(files.map(photoFileKey)).then(function(ks){
+    ks.forEach(function(k){ keys[k] = true; });
+  });
+  incoming.forEach(function(f){
+    chain = chain.then(function(){ return photoFileKey(f); }).then(function(k){
+      if(keys[k]) duplicates++;
+      else { keys[k] = true; files.push(f); }
+    });
+  });
+  return chain.then(function(){ return {files: files, duplicates: duplicates}; });
+}
+
 /* ===== 新增／編輯打卡表單 ===== */
 function openRecordForm(board, presetMember, rec){
   var isEdit = !!rec;
@@ -721,9 +828,23 @@ function openRecordForm(board, presetMember, rec){
   var photosTouched = false;
   var defaultMember = presetMember || (isEdit ? rec.member : "");
   var today = todayTW();
+  /* 閱讀板：表單帶入目前檢視週，移到哪一週打卡就計入該週 */
+  var viewWeek = board === "reading"
+    ? (isEdit ? mondayOf(rec.date) : (state.weekStart || mondayOf(today))) : null;
+  var readingDate = board === "reading"
+    ? (isEdit ? rec.date : readingDefaultDate(viewWeek, today)) : today;
 
   var fields = '<label>上傳者<select id="f-member">' + memberOptions(defaultMember) + "</select></label>";
-  if(board === "composition" || board.indexOf("Finished") > 0){
+  if(board === "reading"){
+    var wk = isoWeek(viewWeek), dl = readingDeadlines(viewWeek), phase = readingPhase(viewWeek);
+    fields += '<label>日期 <span class="hint">（計入第 ' + wk.week + " 週 " + md(viewWeek) + " - " + md(addDays(viewWeek, 6)) + '）</span>' +
+      '<input type="date" id="f-date" value="' + esc(readingDate) + '"' +
+      (isEdit ? "" : ' min="' + viewWeek + '" max="' + addDays(viewWeek, 6) + '"') + "></label>" +
+      '<p class="muted small">' +
+      (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59。"
+        : phase === "makeup" ? "本週準時截止已過，現在送出算補交（補交到 " + md(dl.makeup) + " 23:59，列入下週結算）。"
+        : "本週補交期已過（" + md(dl.makeup) + " 截止），現在送出不列入本週結算。") + "</p>";
+  } else if(board === "composition" || board.indexOf("Finished") > 0){
     fields += '<label>日期<input type="date" id="f-date" value="' + esc(isEdit ? rec.date : today) + '"></label>';
   }
   if(board === "reading"){
@@ -774,11 +895,34 @@ function openRecordForm(board, presetMember, rec){
   drawExisting();
 
   var fileInput = document.getElementById("f-photos");
-  fileInput.addEventListener("change", function(){
+  var selectedFiles = [], hashingPhotos = false;
+  function drawNewPhotos(){
     var box = document.getElementById("new-photo-preview");
-    box.innerHTML = Array.prototype.map.call(fileInput.files, function(f){
-      return "<figure><img src=\"" + URL.createObjectURL(f) + "\" alt=\"新照片預覽\"></figure>";
+    box.innerHTML = selectedFiles.map(function(f, i){
+      return '<figure><img src="' + URL.createObjectURL(f) + '" alt="新照片預覽">' +
+        '<br><button type="button" class="btn small danger" data-remove-new="' + i + '">移除</button></figure>';
     }).join("");
+    box.querySelectorAll("[data-remove-new]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        selectedFiles.splice(Number(btn.getAttribute("data-remove-new")), 1);
+        drawNewPhotos();
+      });
+    });
+  }
+  fileInput.addEventListener("change", function(){
+    var incoming = Array.prototype.slice.call(fileInput.files || []);
+    fileInput.value = "";
+    if(!incoming.length) return;
+    hashingPhotos = true;
+    addSelectedFiles(selectedFiles, incoming).then(function(result){
+      selectedFiles = result.files;
+      hashingPhotos = false;
+      drawNewPhotos();
+      if(result.duplicates) toast("已排除重複照片 " + result.duplicates + " 張 🚫");
+    }).catch(function(){
+      hashingPhotos = false;
+      toast("照片讀取失敗，請重新選擇");
+    });
   });
 
   document.getElementById("record-form").addEventListener("submit", function(e){
@@ -801,7 +945,8 @@ function openRecordForm(board, presetMember, rec){
     }
     if(board !== "reading" && !title){ toast("請填寫題目／簡述／書名"); return; }
 
-    var files = Array.prototype.slice.call(fileInput.files || []);
+    if(hashingPhotos){ toast("照片檢查中，請稍等一下"); return; }
+    var files = selectedFiles.slice();
     var replaceAllEl = document.getElementById("f-replace-all");
     var replaceAll = !!(replaceAllEl && replaceAllEl.checked);
     var willReplace = isEdit && (photosTouched || files.length > 0);
@@ -816,12 +961,27 @@ function openRecordForm(board, presetMember, rec){
       return;
     }
 
+    if(!isEdit){
+      var dupTitle = state.records.some(function(r){
+        return r.board === board && r.member === member &&
+          String(r.title || "").trim() === title &&
+          (board !== "reading" || mondayOf(r.date) === mondayOf(date));
+      });
+      if(dupTitle && !confirm(member + " 在這個看板已經有一筆「" + title + "」了，確定這不是重複打卡、要再送出一筆嗎？")) return;
+    }
+
     submitBtn.disabled = true; submitBtn.textContent = "送出中…";
     var jobs = files.map(compressImage);
     if(isEdit && willReplace && !replaceAll){
       jobs = keptPhotos.map(fetchExistingPhoto).concat(jobs);
     }
     Promise.all(jobs).then(function(photos){
+      var seenData = {}, dupPhoto = false;
+      photos.forEach(function(ph){
+        if(seenData[ph.data]) dupPhoto = true;
+        seenData[ph.data] = true;
+      });
+      if(dupPhoto) throw new Error("偵測到重複照片，請移除重複的那張再送出 🚫");
       if(!isEdit){
         return api("addRecord", {board: board, member: member, date: date, title: title, note: note, count: count, photos: photos});
       }
