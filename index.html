@@ -238,9 +238,12 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .photo-edit img{width:84px;height:84px;object-fit:cover;border-radius:14px;display:block}
 .photo-edit button{margin-top:4px}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
-.lightbox img{max-width:100%;max-height:82vh;border-radius:12px}
-.lightbox .bar{display:flex;gap:12px;margin-top:14px;align-items:center;color:#fff;font-weight:800}
-.lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:10px 18px;font-weight:900;font-size:16px;min-width:92px}
+.lightbox img{max-width:100%;max-height:74vh;border-radius:12px}
+.lightbox .bar{display:flex;gap:8px;margin-top:12px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;font-weight:800;max-width:100%}
+.lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:9px 14px;font-weight:900;font-size:15px;white-space:nowrap}
+.lightbox .bar button.lb-add{background:var(--yellow)}
+.lightbox .bar button.lb-del{background:#fde8e8;color:#a33}
+.lightbox .bar button:disabled{opacity:.45}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;background:var(--deep);color:#fff;border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 audio{width:100%;margin-top:8px}
 .audio-play{margin-top:6px;font-size:14px;padding:6px 18px}
@@ -989,9 +992,8 @@ function recordItemHtml(board, r, closeAction){
     (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
     (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
     thumbsHtml(r) +
-    '<div class="edit-actions"><button class="btn edit" data-action="edit-record" data-id="' + esc(r.id) + '">✏️ 編輯打卡</button>' +
-    '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">🗑️ 刪除打卡</button>' +
-    (closeAction ? '<button class="btn close" data-action="' + closeAction + '">✕ 關閉</button>' : "") + "</div>" +
+    '<p class="muted small" style="font-weight:800;margin:6px 0 0">點照片放大，可編輯／刪除／再新增打卡' +
+    (closeAction ? '　<button class="btn small" data-action="' + closeAction + '">✕ 關閉明細</button>' : "") + "</p>" +
     ((board === "reading" || board === "math") ? "" : commentHtml(r)) + "</div>";
 }
 function overviewReportText(board){
@@ -1009,9 +1011,8 @@ function detailRecordHtml(board, r, closeAction){
     (r.title ? '<div class="title-band">' + esc(b.titleLabel || "題目") + "：" + esc(r.title) + "</div>" : "") +
     (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
     thumbsHtml(r) +
-    '<div class="edit-actions"><button class="btn edit" data-action="edit-record" data-id="' + esc(r.id) + '">✏️ 編輯打卡</button>' +
-    '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">🗑️ 刪除打卡</button>' +
-    (closeAction ? '<button class="btn close" data-action="' + closeAction + '">✕ 關閉</button>' : "") + "</div></div>";
+    '<p class="muted small" style="font-weight:800;margin:6px 0 0">點照片放大，可編輯／刪除／再新增打卡' +
+    (closeAction ? '　<button class="btn small" data-action="' + closeAction + '">✕ 關閉明細</button>' : "") + "</p></div>";
 }
 function bookshelfHtml(board, recs){
   var isMath = board === "math";
@@ -1035,7 +1036,7 @@ function bookshelfHtml(board, recs){
   var open = recs.filter(function(r){ return String(r.id) === String(state.expandedBook); })[0];
   return '<div class="bookshelf">' + rows + "</div>" +
     (open ? '<div class="detail-head-row"><div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + "</div></div>" + detailRecordHtml(board, open, "close-book")
-          : '<p class="muted small" style="text-align:center;font-weight:800">點照片直接放大・點篇名開明細，可編輯／刪除／關閉</p>');
+          : '<p class="muted small" style="text-align:center;font-weight:800">點照片放大，可編輯／刪除／再新增打卡・點篇名開明細</p>');
 }
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
@@ -1075,7 +1076,7 @@ function readingShelfHtml(ws, doneMembers, phase){
       ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
       : '<button class="add-btn" data-action="add-record" data-board="reading">＋ 新增打卡</button>') +
     "</div>" +
-    '<p class="reading-section-hint">用上方 ← → 切換週次・點封面照片放大・點書名開明細，可編輯／刪除／關閉</p>';
+    '<p class="reading-section-hint">用上方 ← → 切換週次・點封面照片放大，可編輯／刪除／再新增打卡・點書名開明細</p>';
   if(!recs.length)
     return head + '<div class="bookshelf"><div class="empty">本週還沒有人打卡，讀完第一篇就放上書架 📖</div><div class="shelf-plank"></div></div></div>';
   var rows = "";
@@ -1105,12 +1106,8 @@ function readingShelfHtml(ws, doneMembers, phase){
     '<div class="bookshelf">' + rows + "</div></div>" +
     (open ? '<div class="detail-head-row"><div class="detail-title">📖 ' + esc(open.member || "") + "・" + esc(open.title || "閱讀紀錄") +
       (openMember ? ' <span class="muted small">🔥 連勝 ' + openMember.streak + " 週・本週 " + openMember.count + " 篇</span>" : "") + "</div></div>" +
-      '<div class="card">' + recordItemHtml("reading", open, "close-album") +
-      (phase === "final"
-        ? '<p class="muted small" style="text-align:center;font-weight:800">🔒 本週已關閉</p>'
-        : '<p><button class="btn primary block" data-action="add-record" data-board="reading" data-member="' + esc(open.member || "") + '">＋ 再新增打卡</button></p>') +
-      "</div>"
-      : '<p class="muted small" style="text-align:center;font-weight:800">點書名開明細，可編輯／刪除這筆打卡</p>') +
+      '<div class="card">' + recordItemHtml("reading", open, "close-album") + "</div>"
+      : '<p class="muted small" style="text-align:center;font-weight:800">點封面照片放大，可編輯／刪除／再新增打卡・點書名開明細</p>') +
     "</div>";
 }
 function readingUncheckedHtml(missingMembers, phase, dl){
@@ -1943,13 +1940,19 @@ function openLightbox(rec, idx, showActions){
     var nav = photos.length > 1
       ? '<button id="lb-prev">‹ 上一張</button><span>' + (i + 1) + " / " + photos.length + '</span><button id="lb-next">下一張 ›</button>'
       : (photos.length === 1 ? "<span>1 / 1</span>" : "");
-    var actions = showActions
-      ? '<button data-action="edit-record" data-id="' + esc(rec.id) + '">✏️ 編輯打卡</button>' +
-        '<button data-action="delete-record" data-id="' + esc(rec.id) + '">🗑️ 刪除打卡</button>'
-      : "";
+    /* 編輯／刪除／再新增／關閉整合在放大檢視，明細區不再重複放按鈕 */
+    var readingClosed = rec.board === "reading" && readingPhase(mondayOf(rec.date)) === "final";
+    var actions =
+      '<button data-action="edit-record" data-id="' + esc(rec.id) + '">✏️ 編輯打卡</button>' +
+      '<button class="lb-del" data-action="delete-record" data-id="' + esc(rec.id) + '">🗑️ 刪除打卡</button>' +
+      (readingClosed
+        ? '<button disabled>🔒 本週已關閉</button>'
+        : '<button class="lb-add" data-action="add-record" data-board="' + esc(rec.board) + '" data-member="' + esc(rec.member || "") + '">＋ 再新增打卡</button>') +
+      '<button id="lb-close">關閉 ✕</button>';
     document.getElementById("overlay").innerHTML =
       '<div class="lightbox">' + main +
-      '<div class="bar">' + nav + actions + '<button id="lb-close">關閉 ✕</button></div></div>';
+      (nav ? '<div class="bar">' + nav + "</div>" : "") +
+      '<div class="bar">' + actions + "</div></div>";
     document.getElementById("lb-close").addEventListener("click", closeModal);
     if(photos.length){
       var cur = i, el = document.getElementById("lb-img");
@@ -2068,7 +2071,7 @@ document.addEventListener("click", function(e){
   }
   else if(action === "photo"){
     var r3 = findRecord(el.getAttribute("data-id"));
-    if(r3) openLightbox(r3, Number(el.getAttribute("data-idx")) || 0);
+    if(r3) openLightbox(r3, Number(el.getAttribute("data-idx")) || 0, true);
   }
   else if(action === "toggle-comment"){
     var id = el.getAttribute("data-id");
