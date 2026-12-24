@@ -69,7 +69,7 @@ h3{font-size:18px;margin:0 0 6px;font-weight:900}
 .dashed{border-top:1px dashed var(--line);margin:12px 0}
 .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .monthly-table{margin-top:14px;background:rgba(255,255,255,.78);border-radius:16px;padding:10px 8px;overflow:hidden}
-.monthly-row{display:grid;grid-template-columns:minmax(86px,1.45fr) repeat(6,minmax(32px,.62fr));gap:3px;align-items:center;padding:6px 2px;border-top:1px dashed var(--line);font-size:13px}
+.monthly-row{display:grid;grid-template-columns:minmax(86px,1.45fr) repeat(5,minmax(32px,.62fr));gap:3px;align-items:center;padding:6px 2px;border-top:1px dashed var(--line);font-size:13px}
 .monthly-row:first-child{border-top:none}
 .monthly-row.head{font-weight:900;color:var(--deep);font-size:12px;text-align:center}
 .monthly-row.head .member-col{text-align:left}
@@ -143,6 +143,17 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .title-band{background:var(--board-chip);color:var(--board-ink);border-radius:14px;padding:11px 14px;font-weight:900;margin:10px 0}
 .comment-toggle{width:100%;margin-top:12px;background:var(--board-chip);border:none;color:var(--board-ink);border-radius:14px;padding:12px 14px;font-weight:900;text-align:left;display:flex;align-items:center;gap:8px}
 .comment-status{margin-left:auto;background:#fff;color:var(--board-ink);border-radius:999px;padding:2px 10px;font-size:13px}
+/* ===== 完本書架 ===== */
+.bookshelf{background:linear-gradient(180deg,#f7ead2,#f3e2c2);border:1px solid #e5d3ae;border-radius:22px;padding:16px 14px 6px;margin:14px 0;box-shadow:var(--shadow)}
+.shelf-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:end}
+.shelf-plank{height:12px;margin:2px -6px 14px;border-radius:4px;background:linear-gradient(180deg,#c99a63,#a97a45);box-shadow:0 5px 8px rgba(90,60,20,.25)}
+.book{display:block;width:100%;background:none;border:none;padding:0;text-align:center;color:var(--board-ink)}
+.book-cover{position:relative;display:block;aspect-ratio:3/4;border-radius:4px 10px 10px 4px;overflow:hidden;background:var(--board-chip);box-shadow:inset 6px 0 0 rgba(0,0,0,.14),3px 4px 8px rgba(90,60,20,.22)}
+.book-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.book-cover .no-cover{display:flex;height:100%;align-items:center;justify-content:center;font-size:38px}
+.book.on .book-cover{outline:3px solid var(--board-accent);outline-offset:2px}
+.book-title{display:block;font-weight:900;font-size:14px;line-height:1.3;margin-top:7px;word-break:break-word}
+.book-meta{display:block;font-size:12px;opacity:.75;line-height:1.35;word-break:break-word}
 /* ===== 成員卡 ===== */
 .member-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
 .avatar{width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:var(--deep)}
@@ -198,10 +209,9 @@ a{color:var(--green2);font-weight:800;word-break:break-all}
 var CONFIG = window.STUDYBOARD_CONFIG || {};
 var API_URL = (CONFIG.apiUrl || "").trim();
 var CONFIG_IDIOMS = Array.isArray(CONFIG.idioms) ? CONFIG.idioms : [];
-var DEFAULT_MEMBERS = ["Silviaaa","吱吱💩","如媛","妙麗🎨","愛蜜莉🐯-ISTP-T","旅小佳","曾欣恩","阿尼🐒","Aiti","Amanda","Amanda(Yun)","Clare👣","Iris🌈✨","JiaYi","lilblack","Lynn琳","sofilai","Yifen","♡ ෆ 咕咕寶🧸","🫧沛語💫☄️"];
+var DEFAULT_MEMBERS = ["Hardin","Hanny","Andy","Jamie","Ryan","Gina","麥麥","Jumbo","Ashley","Adamson","Audrey","Peihsuan","Belle","Jane","Joy","Fifi","Nini","Evelyn","Joyson","Ethan"];
 var BOARDS = {
   reading:{name:"閱讀打卡看板",displayName:"閱讀測驗每週打卡看板",emoji:"📖",tab:"daily",unit:"篇",goal:1,doneVerb:"已完讀",totalLabel:"全群總篇數",expandLabel:"展開閱讀紀錄"},
-  composition:{name:"作文打卡看板",displayName:"作文打卡看板",emoji:"✏️",slogan:"寫完一篇，就留下一筆成長紀錄。",tab:"daily",unit:"篇",titleLabel:"篇名",theme:{bg:"#efe9f7",accent:"#8a6fc0",chip:"#e7ddf7",ink:"#46306e"}},
   math:{name:"數學打卡看板",displayName:"數學打卡看板",emoji:"🔢",slogan:"每天練一點，數學越來越順。",tab:"daily",unit:"次",titleLabel:"練習簡述",theme:{bg:"#e3eefb",accent:"#5b8cc0",chip:"#d7e7f8",ink:"#234a73"}},
   zhFinished:{name:"中文完本",displayName:"中文完本",emoji:"📚",desc:"記下讀完的中文書或寫完的冊本",slogan:"讀完一本，就留下一筆紀錄。",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fbe7ee",accent:"#c47a97",chip:"#f8dbe6",ink:"#74334c"}},
   enFinished:{name:"英文完本",displayName:"英文完本",emoji:"🌍",desc:"記下讀完的英文書或寫完的冊本",slogan:"Finish a book, keep the record.",tab:"finished",unit:"本",titleLabel:"書名／冊本名",theme:{bg:"#fdf3d8",accent:"#b8933f",chip:"#f8e9bd",ink:"#66500f"}},
@@ -213,7 +223,7 @@ var state = {
   records: [], resources: [], idioms: CONFIG_IDIOMS.slice(),
   view: "home", board: null, tab: "daily",
   weekStart: null, filter: "all",
-  expanded: {}, expandedComment: {},
+  expanded: {}, expandedComment: {}, expandedBook: null,
   loading: true, loadError: "", dataReady: false, fromCache: false
 };
 
@@ -547,7 +557,8 @@ function monthlyStats(){
       perMember[r.member][r.board] += amount;
     }
   });
-  return {ym: ym, per: per, perMember: perMember, readingPages: readingPages, people: Object.keys(people).length, total: month.length};
+  var total = Object.keys(BOARDS).reduce(function(s,b){ return s + per[b]; }, 0);
+  return {ym: ym, per: per, perMember: perMember, readingPages: readingPages, people: Object.keys(people).length, total: total};
 }
 function monthlyReportText(){
   var s = monthlyStats();
@@ -558,7 +569,7 @@ function monthlyReportText(){
     if(b === "reading") line += "（共 " + s.readingPages + " 篇）";
     lines.push(line);
   });
-  lines.push("", "每人當月累計（閱讀／作文／數學／中文完本／英文完本／數學完本）：");
+  lines.push("", "每人當月累計（閱讀／數學／中文完本／英文完本／數學完本）：");
   Object.keys(s.perMember).forEach(function(m){
     lines.push(m + "：" + Object.keys(BOARDS).map(function(b){
       return s.perMember[m][b] + BOARDS[b].unit;
@@ -704,7 +715,7 @@ function renderHome(){
   var s = monthlyStats();
   var p = s.ym.split("-");
   var tabContent = "";
-  if(state.tab === "daily") tabContent = ["reading","composition","math"].map(boardCardHtml).join("");
+  if(state.tab === "daily") tabContent = ["reading","math"].map(boardCardHtml).join("");
   else if(state.tab === "finished") tabContent = ["zhFinished","enFinished","mathFinished"].map(boardCardHtml).join("");
   else tabContent = resourcesHtml();
 
@@ -713,7 +724,7 @@ function renderHome(){
       '<div class="num">' + s.per[b] + ' <span class="small">次</span></div></div>';
   }).join("");
 
-  var shortNames = {reading:"閱讀",composition:"作文",math:"數學",zhFinished:"中完",enFinished:"英完",mathFinished:"數完"};
+  var shortNames = {reading:"閱讀",math:"數學",zhFinished:"中完",enFinished:"英完",mathFinished:"數完"};
   var monthlyRows = '<div class="monthly-row head"><span class="member-col">成員</span>' +
     Object.keys(BOARDS).map(function(b){ return "<span>" + shortNames[b] + "<br>" + BOARDS[b].unit + "</span>"; }).join("") + "</div>" +
     Object.keys(s.perMember).map(function(m){
@@ -801,6 +812,26 @@ function detailRecordHtml(board, r){
     '<div class="row" style="margin-top:12px"><button class="btn" data-action="edit-record" data-id="' + esc(r.id) + '">編輯打卡</button>' +
     '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除打卡</button></div></div>';
 }
+function bookshelfHtml(board, recs){
+  if(!recs.length) return '<div class="bookshelf"><div class="empty">書架還空著，讀完第一本就放上來 📚</div><div class="shelf-plank"></div></div>';
+  var rows = "";
+  for(var i = 0; i < recs.length; i += 3){
+    rows += '<div class="shelf-row">' + recs.slice(i, i + 3).map(function(r){
+      var photos = Array.isArray(r.photos) ? r.photos : [];
+      var src = photos.length ? photoThumbUrl(photos[0]) : "";
+      var cover = src
+        ? imgTag(src, photoFallbackUrl(photos[0]), 'alt="書封照片" loading="lazy" decoding="async"')
+        : '<span class="no-cover">📖</span>';
+      return '<button class="book' + (String(state.expandedBook) === String(r.id) ? " on" : "") + '" data-action="toggle-book" data-id="' + esc(r.id) + '">' +
+        '<span class="book-cover">' + cover + "</span>" +
+        '<span class="book-title">' + esc(r.title || "未命名") + "</span>" +
+        '<span class="book-meta">' + esc(r.member || "") + "・" + esc(fmtDateTime(r.createdAt || r.date)) + "</span></button>";
+    }).join("") + '</div><div class="shelf-plank"></div>';
+  }
+  var open = recs.filter(function(r){ return String(r.id) === String(state.expandedBook); })[0];
+  return '<div class="bookshelf">' + rows + "</div>" +
+    (open ? '<div class="detail-title">📖 ' + esc(open.title || "明細") + "</div>" + detailRecordHtml(board, open) : '<p class="muted small" style="text-align:center;font-weight:800">點一本書，看照片與明細</p>');
+}
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
   recs.forEach(function(r){ if(r.member) counts[r.member] = (counts[r.member] || 0) + 1; });
@@ -808,7 +839,9 @@ function renderSimpleBoard(board){
   var tags = people.length ? people.map(function(m){
     return '<span class="overview-tag">' + esc(m) + '<span class="overview-count"><b>' + counts[m] + "</b> " + b.unit + "</span></span>";
   }).join("") : '<span class="muted">尚無打卡</span>';
-  var details = recs.length ? recs.map(function(r){ return detailRecordHtml(board, r); }).join("") : '<div class="empty">還沒有打卡紀錄</div>';
+  var isFinished = board.indexOf("Finished") > 0;
+  var details = isFinished ? bookshelfHtml(board, recs)
+    : (recs.length ? recs.map(function(r){ return detailRecordHtml(board, r); }).join("") : '<div class="empty">還沒有打卡紀錄</div>');
   var t = b.theme;
   document.getElementById("app").innerHTML =
     '<div style="--board-bg:' + t.bg + ';--board-accent:' + t.accent + ';--board-chip:' + t.chip + ';--board-ink:' + t.ink + '">' +
@@ -818,7 +851,7 @@ function renderSimpleBoard(board){
     "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2>" +
     '<p class="slogan">' + esc(b.slogan || "") + "</p>" +
     '<div class="overview-box"><h3>打卡總覽</h3><div class="overview-tags">' + tags + "</div></div></div>" +
-    '<div class="detail-title">打卡明細</div>' + details +
+    '<div class="detail-title">' + (isFinished ? "📚 我的書架" : "打卡明細") + "</div>" + details +
     '<div class="fixed-bar"><div class="inner">' +
     '<button class="btn" data-action="copy-overview">一鍵複製群組戰報</button>' +
     '<button class="btn" data-action="member-manage">成員管理</button>' +
@@ -1515,9 +1548,18 @@ document.addEventListener("click", function(e){
   if(action === "retry") bootstrap();
   else if(action === "close-modal") closeModal();
   else if(action === "tab"){ state.tab = el.getAttribute("data-tab"); render(); }
-  else if(action === "home"){ state.view = "home"; state.board = null; render(); }
+  else if(action === "home"){ state.view = "home"; state.board = null; state.expandedBook = null; render(); }
+  else if(action === "toggle-book"){
+    var bid = el.getAttribute("data-id");
+    state.expandedBook = String(state.expandedBook) === String(bid) ? null : bid;
+    render(true);
+    if(state.expandedBook){
+      var card = document.getElementById("record-" + state.expandedBook);
+      if(card) card.scrollIntoView({behavior:"smooth", block:"center"});
+    }
+  }
   else if(action === "open-board"){
-    state.board = el.getAttribute("data-board"); state.view = "board";
+    state.board = el.getAttribute("data-board"); state.view = "board"; state.expandedBook = null;
     state.weekStart = mondayOf(todayTW()); state.filter = "all";
     render();
   }
