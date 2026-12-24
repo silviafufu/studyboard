@@ -562,7 +562,6 @@ function showRecord(board, saved){
     state.weekStart = mondayOf(saved.date || todayTW());
     state.filter = "all";
     if(saved.member) state.expanded[board + ":" + saved.member] = true;
-    if(board === "reading") state.expandedAlbum = saved.id;
   }
   render();
   if(saved && saved.id){
@@ -978,24 +977,6 @@ function weeklyReportText(board){
     "🕐 補交 " + lists.makeup.length + " 位：" + (lists.makeup.join("、") || "尚無"),
     "💪 " + missingLabel + " " + lists.missing.length + " 位：" + (lists.missing.join("、") || "全員完成，太棒了！")].join("\n");
 }
-function recordItemHtml(board, r, closeAction){
-  var timingChip = "";
-  if(board === "reading"){
-    var t = readingTiming(r, mondayOf(r.date));
-    timingChip = t === "ontime" ? '<span class="status-chip ontime">準時</span>'
-      : t === "makeup" ? '<span class="status-chip makeup">補交</span>'
-      : '<span class="status-chip late">逾期缺交</span>';
-  }
-  return '<div class="record" id="record-' + esc(r.id) + '"><div class="muted small">' +
-    esc(fmtDateTime(r.createdAt || r.date)) +
-    (board === "reading" ? "・" + (Number(r.count) || 0) + " 篇" : "") + timingChip + "</div>" +
-    (r.title ? "<strong>" + esc(r.title) + "</strong>" : "") +
-    (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
-    thumbsHtml(r) +
-    '<p class="muted small" style="font-weight:800;margin:6px 0 0">點照片放大，可編輯／刪除／再新增打卡' +
-    (closeAction ? '　<button class="btn small" data-action="' + closeAction + '">✕ 關閉明細</button>' : "") + "</p>" +
-    ((board === "reading" || board === "math") ? "" : commentHtml(r)) + "</div>";
-}
 function overviewReportText(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
   recs.forEach(function(r){ if(r.member) counts[r.member] = (counts[r.member] || 0) + 1; });
@@ -1064,7 +1045,8 @@ function renderSimpleBoard(board){
     '<button class="btn" data-action="member-manage">成員管理</button>' +
     "</div></div></div>";
 }
-/* 閱讀分區：已打卡者書架形式（該週已完成成員的紀錄，點封面放大、點書名看明細）；
+/* 閱讀分區：已打卡者書架形式（該週已完成成員的紀錄，點篇名或封面照片都直接放大，
+   不再展開明細區；編輯／刪除／再新增／關閉都在放大檢視內）；
    未打卡者另列一區名字，點名字預選該成員打卡。儀表板統計與週切換維持原樣。 */
 function readingShelfHtml(ws, doneMembers, phase){
   var recs = [];
@@ -1076,7 +1058,7 @@ function readingShelfHtml(ws, doneMembers, phase){
       ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
       : '<button class="add-btn" data-action="add-record" data-board="reading">＋ 新增打卡</button>') +
     "</div>" +
-    '<p class="reading-section-hint">用上方 ← → 切換週次・點封面照片放大，可編輯／刪除／再新增打卡・點書名開明細</p>';
+    '<p class="reading-section-hint">用上方 ← → 切換週次・點篇名或封面照片直接放大，可編輯／刪除／再新增打卡</p>';
   if(!recs.length)
     return head + '<div class="bookshelf"><div class="empty">本週還沒有人打卡，讀完第一篇就放上書架 📖</div><div class="shelf-plank"></div></div></div>';
   var rows = "";
@@ -1090,25 +1072,17 @@ function readingShelfHtml(ws, doneMembers, phase){
         ? imgTag(src, photoFallbackUrl(photos[0]), 'alt="閱讀照片" loading="lazy" decoding="async"') +
           (photos.length > 1 ? '<span class="photo-count">📷 ' + photos.length + "</span>" : "")
         : '<span class="no-cover">📖</span>');
-      var coverBtn = src
-        ? '<button class="book-cover-btn" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片"><span class="book-cover">' + cover + "</span></button>"
-        : '<button class="book-cover-btn" data-action="toggle-album" data-id="' + esc(r.id) + '"><span class="book-cover">' + cover + "</span></button>";
-      return '<div class="book' + (String(state.expandedAlbum) === String(r.id) ? " on" : "") + '">' + coverBtn +
-        '<button class="book-info" data-action="toggle-album" data-id="' + esc(r.id) + '">' +
+      /* 篇名與封面照片都直接開放大檢視（無照片時放大檢視顯示 📖 與操作按鈕） */
+      var coverBtn = '<button class="book-cover-btn" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片"><span class="book-cover">' + cover + "</span></button>";
+      return '<div class="book" id="record-' + esc(r.id) + '">' + coverBtn +
+        '<button class="book-info" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片">' +
         '<span class="book-title">' + esc(r.title || "閱讀紀錄") + "</span>" +
         '<span class="book-meta">' + esc(r.member || "") + "・" + (Number(r.count) || 0) + " 篇・" + timing + "</span>" +
         '<span class="book-meta">' + esc(fmtDateTime(r.createdAt || r.date)) + "</span></button></div>";
     }).join("") + '</div><div class="shelf-plank"></div>';
   }
-  var open = recs.filter(function(r){ return String(r.id) === String(state.expandedAlbum); })[0];
-  var openMember = open ? doneMembers.filter(function(x){ return x.name === open.member; })[0] : null;
   return head + '<div style="--board-bg:#e8f1e3;--board-accent:#2e7d5b;--board-chip:#d9ecd2;--board-ink:#173d2a">' +
-    '<div class="bookshelf">' + rows + "</div></div>" +
-    (open ? '<div class="detail-head-row"><div class="detail-title">📖 ' + esc(open.member || "") + "・" + esc(open.title || "閱讀紀錄") +
-      (openMember ? ' <span class="muted small">🔥 連勝 ' + openMember.streak + " 週・本週 " + openMember.count + " 篇</span>" : "") + "</div></div>" +
-      '<div class="card">' + recordItemHtml("reading", open, "close-album") + "</div>"
-      : '<p class="muted small" style="text-align:center;font-weight:800">點封面照片放大，可編輯／刪除／再新增打卡・點書名開明細</p>') +
-    "</div>";
+    '<div class="bookshelf">' + rows + "</div></div></div>";
 }
 function readingUncheckedHtml(missingMembers, phase, dl){
   var title = phase === "final" ? "缺交" : (phase === "makeup" ? "待補交" : "未打卡");
@@ -2035,13 +2009,9 @@ document.addEventListener("click", function(e){
   else if(action === "copy-weekly") copyText(weeklyReportText(state.board), "本週戰報已複製 📋");
   else if(action === "copy-overview") copyText(overviewReportText(state.board), "戰報已複製 📋");
   else if(action === "toggle-album"){
-    var aid = el.getAttribute("data-id");
-    state.expandedAlbum = String(state.expandedAlbum) === String(aid) ? null : aid;
-    render(true);
-    if(state.expandedAlbum){
-      var acard = document.getElementById("record-" + state.expandedAlbum);
-      if(acard) acard.scrollIntoView({behavior:"smooth", block:"center"});
-    }
+    /* 閱讀不再展開明細：點篇名／封面一律直接放大（舊 action 保留相容） */
+    var arec = findRecord(el.getAttribute("data-id"));
+    if(arec) openLightbox(arec, 0, true);
   }
   else if(action === "week-prev"){ state.weekStart = addDays(state.weekStart, -7); state.expandedAlbum = null; render(true); }
   else if(action === "week-next"){
