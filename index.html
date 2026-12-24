@@ -175,6 +175,17 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .book-cover-btn,.book-info{display:block;width:100%;background:none;border:none;padding:0;text-align:center;color:inherit}
 .book-cover .photo-count{position:absolute;right:6px;bottom:6px;background:rgba(23,61,42,.85);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900}
 .unchecked-box{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:10px 14px;margin:12px 0}
+/* 儀表板準時／補交亮燈：符合的書亮起、其他淡化（紀錄不消失）；待加油捲到未打卡區 */
+.reading-section{scroll-margin-top:290px}
+.book{transition:opacity .25s ease,filter .25s ease}
+.book.dimmed{opacity:.30;filter:grayscale(.55)}
+.book.highlight-ontime .book-cover{outline:4px solid #2e9e5b;outline-offset:2px;box-shadow:0 0 0 5px rgba(46,158,91,.25),0 0 20px rgba(46,158,91,.75)}
+.book.highlight-makeup .book-cover{outline:4px solid #e8a317;outline-offset:2px;box-shadow:0 0 0 5px rgba(232,163,23,.28),0 0 20px rgba(232,163,23,.80)}
+.book.highlight-ontime .book-title{color:#1f6b47}
+.book.highlight-makeup .book-title{color:#8a5a12}
+.book .light-badge{position:absolute;left:6px;top:6px;background:rgba(23,61,42,.88);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900;z-index:2}
+.book.highlight-makeup .light-badge{background:rgba(138,90,18,.92)}
+.reading-unchecked-flash .unchecked-box{outline:3px solid #e8a317;outline-offset:2px;box-shadow:0 0 0 5px rgba(232,163,23,.22),var(--shadow)}
 .unchecked-name{display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;border-top:1px dashed var(--line);padding:11px 2px;text-align:left;color:var(--deep)}
 .unchecked-name:first-child{border-top:none}
 .unchecked-name .avatar{width:42px;height:42px;flex:0 0 42px;font-size:18px}
@@ -1113,12 +1124,15 @@ function readingShelfHtml(ws, doneMembers, phase){
     x.recs.forEach(function(r){ if(readingTiming(r, ws) !== "late") recs.push(r); });
   });
   recs = sortOldestFirst(recs);
-  var head = '<div class="reading-section"><div class="reading-section-head"><div class="reading-section-title">📚 已打卡書架</div>' +
+  var highlight = (state.filter === "ontime" || state.filter === "makeup") ? state.filter : "";
+  var head = '<div class="reading-section" id="reading-shelf"><div class="reading-section-head"><div class="reading-section-title">📚 已打卡書架</div>' +
     (phase === "final"
       ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
       : '<button class="add-btn" data-action="add-record" data-board="reading">＋ 新增打卡</button>') +
     "</div>" +
-    '<p class="reading-section-hint">用上方 ← → 切換週次・點篇名或封面照片直接放大，可編輯／刪除／再新增打卡</p>';
+    '<p class="reading-section-hint">' + (highlight === "ontime" ? "💡 準時的篇數已亮燈，其他淡化・再點一次「準時」取消"
+      : highlight === "makeup" ? "💡 補交的篇數已亮燈，其他淡化・再點一次「補交」取消"
+      : "用上方 ← → 切換週次・點篇名或封面照片直接放大，可編輯／刪除／再新增打卡") + "</p>";
   if(!recs.length)
     return head + '<div class="bookshelf"><div class="empty">本週還沒有人打卡，讀完第一篇就放上書架 📖</div><div class="shelf-plank"></div></div></div>';
   var rows = "";
@@ -1134,7 +1148,9 @@ function readingShelfHtml(ws, doneMembers, phase){
         : '<span class="no-cover">📖</span>');
       /* 篇名與封面照片都直接開放大檢視（無照片時放大檢視顯示 📖 與操作按鈕） */
       var coverBtn = '<button class="book-cover-btn" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片"><span class="book-cover">' + cover + "</span></button>";
-      return '<div class="book" id="record-' + esc(r.id) + '">' + coverBtn +
+      var bookCls = highlight ? (t === highlight ? " highlight-" + highlight : " dimmed") : "";
+      var badge = (highlight && t === highlight) ? '<span class="light-badge">💡 ' + timing + "</span>" : "";
+      return '<div class="book' + bookCls + '" id="record-' + esc(r.id) + '">' + coverBtn.replace('<span class="book-cover">', '<span class="book-cover">' + badge) +
         '<button class="book-info" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片">' +
         '<span class="book-title">' + esc(displayTitle(r, "閱讀紀錄")) + "</span>" +
         '<span class="book-meta">' + esc(r.member || "") + "・" + (Number(r.count) || 0) + " 篇・" + timing + "</span>" +
@@ -1149,7 +1165,7 @@ function readingUncheckedHtml(missingMembers, phase, dl){
   var hint = phase === "final" ? "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59，未交正式記缺交"
     : phase === "makeup" ? "點名字即可補交・補交至 " + md(dl.makeup) + " 23:59・" + md(dl.settle) + "（週二）結算準時名單"
     : "點名字即可打卡・準時截止 " + md(dl.onTime) + " 23:59";
-  var head = '<div class="reading-section"><div class="reading-section-title">💪 ' + title + "・" + missingMembers.length + ' 位</div>' +
+  var head = '<div class="reading-section' + (state.filter === "missing" ? " reading-unchecked-flash" : "") + '" id="reading-unchecked"><div class="reading-section-title">💪 ' + title + "・" + missingMembers.length + ' 位</div>' +
     '<p class="reading-section-hint">' + hint + "</p>";
   if(!missingMembers.length)
     return head + '<div class="unchecked-box"><div class="empty">🎉 全員都打卡完成了！</div></div></div>';
@@ -1188,11 +1204,8 @@ function renderBoard(board){
   var rate = state.members.length ? Math.round(doneN / state.members.length * 100) : 0;
   var doneMembers = perMember.filter(function(x){ return x.done; });
   var missingMembers = perMember.filter(function(x){ return !x.done; });
-  var shelfMembers = (state.filter === "ontime" || state.filter === "makeup")
-    ? doneMembers.filter(function(x){ return x.status === state.filter; }) : doneMembers;
-  var sectionsHtml =
-    (state.filter === "missing" ? "" : readingShelfHtml(ws, shelfMembers, phase)) +
-    (state.filter === "ontime" || state.filter === "makeup" ? "" : readingUncheckedHtml(missingMembers, phase, dl));
+  /* 準時／補交：書架全部保留，符合的亮燈、其他淡化；待加油：捲到下方未打卡區。紀錄不隱藏。 */
+  var sectionsHtml = readingShelfHtml(ws, doneMembers, phase) + readingUncheckedHtml(missingMembers, phase, dl);
 
 
   document.getElementById("app").innerHTML =
@@ -2220,7 +2233,18 @@ document.addEventListener("click", function(e){
     var next = addDays(state.weekStart, 7);
     if(next <= mondayOf(todayTW())){ state.weekStart = next; state.expandedAlbum = null; render(true); }
   }
-  else if(action === "filter"){ var f = el.getAttribute("data-filter"); state.filter = (state.filter === f ? "all" : f); render(true); }
+  else if(action === "filter"){
+    var f = el.getAttribute("data-filter");
+    state.filter = (state.filter === f ? "all" : f);
+    render(true);
+    if(state.filter !== "all"){
+      var targetId = state.filter === "missing" ? "reading-unchecked" : "reading-shelf";
+      requestAnimationFrame(function(){
+        var target = document.getElementById(targetId);
+        if(target) target.scrollIntoView({behavior: "smooth", block: "start"});
+      });
+    }
+  }
   else if(action === "toggle-expand"){
     var k = el.getAttribute("data-key");
     state.expanded[k] = !state.expanded[k]; render(true);
