@@ -141,6 +141,10 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .overview-count{display:inline-flex;align-items:center;gap:2px;background:var(--board-accent);color:#fff;border-radius:999px;padding:2px 10px;font-size:15px;font-weight:900;line-height:1.35;white-space:nowrap}
 .overview-count b{font-size:18px;line-height:1}
 .detail-title{font-size:21px;font-weight:900;color:var(--deep);border-left:6px solid var(--board-accent);padding-left:10px;margin:18px 0 4px}
+.detail-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 4px}
+.detail-head-row .detail-title{margin:0;min-width:0;overflow-wrap:break-word}
+.close-detail-btn{flex:0 0 auto;background:#fff;border:1.5px solid var(--board-accent);color:var(--deep);border-radius:999px;padding:8px 16px;font-size:15px;font-weight:900;white-space:nowrap;box-shadow:0 3px 9px rgba(90,70,50,.12)}
+.close-detail-btn:active{transform:translateY(1px)}
 .detail-card{background:#fff;border:1px solid var(--line);border-top:5px solid var(--board-accent);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
 .detail-card .uploader{font-size:20px;font-weight:900;color:var(--deep)}
 .detail-card .time{color:var(--muted);margin:2px 0 10px}
@@ -1011,7 +1015,7 @@ function bookshelfHtml(board, recs){
   }
   var open = recs.filter(function(r){ return String(r.id) === String(state.expandedBook); })[0];
   return '<div class="bookshelf">' + rows + "</div>" +
-    (open ? '<div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + "</div>" + detailRecordHtml(board, open) : '<p class="muted small" style="text-align:center;font-weight:800">' + (isMath ? "點一筆練習，看照片與明細" : "點一本書，看照片與明細") + "</p>");
+    (open ? '<div class="detail-head-row"><div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + '</div><button class="close-detail-btn" data-action="close-book">✕ 關閉</button></div>' + detailRecordHtml(board, open) : '<p class="muted small" style="text-align:center;font-weight:800">' + (isMath ? "點一筆練習，看照片與明細" : "點一本書，看照片與明細") + "</p>");
 }
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
@@ -1051,7 +1055,7 @@ function readingShelfHtml(ws, doneMembers, phase){
       ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
       : '<button class="add-btn" data-action="add-record" data-board="reading">＋ 新增打卡</button>') +
     "</div>" +
-    '<p class="reading-section-hint">用上方 ← → 切換週次・點封面照片放大・點書名開明細，可編輯／刪除</p>';
+    '<p class="reading-section-hint">用上方 ← → 切換週次・點封面照片放大・點書名開明細，可編輯／刪除／關閉</p>';
   if(!recs.length)
     return head + '<div class="bookshelf"><div class="empty">本週還沒有人打卡，讀完第一篇就放上書架 📖</div><div class="shelf-plank"></div></div></div>';
   var rows = "";
@@ -1079,8 +1083,8 @@ function readingShelfHtml(ws, doneMembers, phase){
   var openMember = open ? doneMembers.filter(function(x){ return x.name === open.member; })[0] : null;
   return head + '<div style="--board-bg:#e8f1e3;--board-accent:#2e7d5b;--board-chip:#d9ecd2;--board-ink:#173d2a">' +
     '<div class="bookshelf">' + rows + "</div></div>" +
-    (open ? '<div class="detail-title">📖 ' + esc(open.member || "") + "・" + esc(open.title || "閱讀紀錄") +
-      (openMember ? ' <span class="muted small">🔥 連勝 ' + openMember.streak + " 週・本週 " + openMember.count + " 篇</span>" : "") + "</div>" +
+    (open ? '<div class="detail-head-row"><div class="detail-title">📖 ' + esc(open.member || "") + "・" + esc(open.title || "閱讀紀錄") +
+      (openMember ? ' <span class="muted small">🔥 連勝 ' + openMember.streak + " 週・本週 " + openMember.count + " 篇</span>" : "") + '</div><button class="close-detail-btn" data-action="close-album">✕ 關閉</button></div>' +
       '<div class="card">' + recordItemHtml("reading", open) +
       (phase === "final"
         ? '<p class="muted small" style="text-align:center;font-weight:800">🔒 本週已關閉</p>'
@@ -1863,6 +1867,8 @@ document.addEventListener("click", function(e){
       if(card) card.scrollIntoView({behavior:"smooth", block:"center"});
     }
   }
+  else if(action === "close-book"){ state.expandedBook = null; render(true); }
+  else if(action === "close-album"){ state.expandedAlbum = null; render(true); }
   else if(action === "open-board"){
     state.board = el.getAttribute("data-board"); state.view = "board"; state.expandedBook = null;
     state.weekStart = mondayOf(todayTW()); state.filter = "all";
