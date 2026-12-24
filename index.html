@@ -154,14 +154,22 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .book.on .book-cover{outline:3px solid var(--board-accent);outline-offset:2px}
 .book-title{display:block;font-weight:900;font-size:14px;line-height:1.3;margin-top:7px;word-break:break-word}
 .book-meta{display:block;font-size:12px;opacity:.75;line-height:1.35;word-break:break-word}
-/* ===== 閱讀檢視切換（列表／相簿書架） ===== */
-.view-switch{display:flex;gap:6px;margin:0 0 6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px;box-shadow:var(--shadow)}
-.view-switch button{flex:1;border:none;background:transparent;border-radius:999px;padding:10px 4px;font-weight:900;color:var(--muted);font-size:15px}
-.view-switch button.on{background:var(--green);color:#fff;box-shadow:0 3px 10px rgba(35,70,54,.25)}
-.album-head{text-align:center;font-weight:900;color:var(--deep);margin:14px 0 0}
-.album-hint{text-align:center;color:var(--muted);font-size:13px;font-weight:700;margin:2px 0 0}
+/* ===== 閱讀分區（已打卡書架／未打卡名單） ===== */
+.reading-section{margin:16px 0 0}
+.reading-section-title{font-size:19px;font-weight:900;color:var(--deep);margin:0}
+.reading-section-hint{color:var(--muted);font-size:13px;font-weight:700;margin:2px 0 0}
+.album-head{text-align:left;font-weight:900;color:var(--deep);margin:0}
+.album-hint{text-align:left;color:var(--muted);font-size:13px;font-weight:700;margin:2px 0 0}
 .book-cover-btn,.book-info{display:block;width:100%;background:none;border:none;padding:0;text-align:center;color:inherit}
 .book-cover .photo-count{position:absolute;right:6px;bottom:6px;background:rgba(23,61,42,.85);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900}
+.unchecked-box{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:10px 14px;margin:12px 0}
+.unchecked-name{display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;border-top:1px dashed var(--line);padding:11px 2px;text-align:left;color:var(--deep)}
+.unchecked-name:first-child{border-top:none}
+.unchecked-name .avatar{width:42px;height:42px;flex:0 0 42px;font-size:18px}
+.unchecked-name .u-name{flex:1;font-size:16px;font-weight:900;word-break:break-all}
+.unchecked-name .u-cta{background:#efece4;border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px;white-space:nowrap}
+.unchecked-name:disabled{opacity:.65}
+.unchecked-name:disabled .u-cta{background:#eee;color:#999}
 /* ===== 成員卡 ===== */
 .member-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
 .avatar{width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:var(--deep)}
@@ -232,7 +240,7 @@ var state = {
   view: "home", board: null, tab: "daily",
   weekStart: null, filter: "all",
   expanded: {}, expandedComment: {}, expandedBook: null,
-  readingView: "list", expandedAlbum: null,
+  expandedAlbum: null,
   loading: true, loadError: "", dataReady: false, fromCache: false
 };
 
@@ -867,23 +875,25 @@ function renderSimpleBoard(board){
     '<button class="btn" data-action="member-manage">成員管理</button>' +
     "</div></div></div>";
 }
-/* 閱讀相簿書架：by 週顯示該週所有上傳紀錄的照片，點封面放大、點書名看明細。
-   列表統計（儀表板／成員列表／準時・補交・未交）維持原樣，兩種檢視共用上方週次切換。 */
-function readingAlbumHtml(ws){
-  var we = addDays(ws, 6), wk = isoWeek(ws);
-  var recs = boardRecords("reading").filter(function(r){ return r.date >= ws && r.date <= we; });
+/* 閱讀分區：已打卡者書架形式（該週已完成成員的紀錄，點封面放大、點書名看明細）；
+   未打卡者另列一區名字，點名字預選該成員打卡。儀表板統計與週切換維持原樣。 */
+function readingShelfHtml(ws, doneMembers, phase){
+  var recs = [];
+  doneMembers.forEach(function(x){
+    x.recs.forEach(function(r){ if(readingTiming(r, ws) !== "late") recs.push(r); });
+  });
   var photoTotal = recs.reduce(function(n, r){ return n + (Array.isArray(r.photos) ? r.photos.length : 0); }, 0);
-  var head = '<div class="album-head">📚 第 ' + wk.week + " 週相簿・共 " + recs.length + " 筆・" + photoTotal + ' 張照片</div>' +
-    '<p class="album-hint">用上方 ← → 切換週次・點封面照片放大・點書名看明細</p>';
+  var head = '<div class="reading-section"><div class="reading-section-title">📚 已打卡書架・' + doneMembers.length + " 位・" + recs.length + " 筆・" + photoTotal + ' 張照片</div>' +
+    '<p class="reading-section-hint">用上方 ← → 切換週次・點封面照片放大・點書名看明細</p>';
   if(!recs.length)
-    return head + '<div class="bookshelf"><div class="empty">本週還沒有上傳照片 📖</div><div class="shelf-plank"></div></div>';
+    return head + '<div class="bookshelf"><div class="empty">本週還沒有人打卡，讀完第一篇就放上書架 📖</div><div class="shelf-plank"></div></div></div>';
   var rows = "";
   for(var i = 0; i < recs.length; i += 3){
     rows += '<div class="shelf-row">' + recs.slice(i, i + 3).map(function(r){
       var photos = Array.isArray(r.photos) ? r.photos : [];
       var src = photos.length ? photoThumbUrl(photos[0]) : "";
       var t = readingTiming(r, ws);
-      var timing = t === "ontime" ? "準時" : t === "makeup" ? "補交" : "逾期不計";
+      var timing = t === "ontime" ? "準時" : "補交";
       var cover = (src
         ? imgTag(src, photoFallbackUrl(photos[0]), 'alt="閱讀照片" loading="lazy" decoding="async"') +
           (photos.length > 1 ? '<span class="photo-count">📷 ' + photos.length + "</span>" : "")
@@ -899,11 +909,39 @@ function readingAlbumHtml(ws){
     }).join("") + '</div><div class="shelf-plank"></div>';
   }
   var open = recs.filter(function(r){ return String(r.id) === String(state.expandedAlbum); })[0];
+  var openMember = open ? doneMembers.filter(function(x){ return x.name === open.member; })[0] : null;
   return head + '<div style="--board-bg:#e8f1e3;--board-accent:#2e7d5b;--board-chip:#d9ecd2;--board-ink:#173d2a">' +
     '<div class="bookshelf">' + rows + "</div></div>" +
-    (open ? '<div class="detail-title">📖 ' + esc(open.member || "") + "・" + esc(open.title || "閱讀紀錄") + "</div>" +
-      '<div class="card">' + recordItemHtml("reading", open) + "</div>"
-      : '<p class="muted small" style="text-align:center;font-weight:800">點書名看明細，明細裡的照片可再點放大</p>');
+    (open ? '<div class="detail-title">📖 ' + esc(open.member || "") + "・" + esc(open.title || "閱讀紀錄") +
+      (openMember ? ' <span class="muted small">🔥 連勝 ' + openMember.streak + " 週・本週 " + openMember.count + " 篇</span>" : "") + "</div>" +
+      '<div class="card">' + recordItemHtml("reading", open) +
+      (phase === "final"
+        ? '<p class="muted small" style="text-align:center;font-weight:800">🔒 本週已關閉</p>'
+        : '<p><button class="btn primary block" data-action="add-record" data-board="reading" data-member="' + esc(open.member || "") + '">＋ 再新增打卡</button></p>') +
+      "</div>"
+      : '<p class="muted small" style="text-align:center;font-weight:800">點書名看明細，明細裡的照片可再點放大</p>') +
+    "</div>";
+}
+function readingUncheckedHtml(missingMembers, phase, dl){
+  var title = phase === "final" ? "未交" : "未打卡";
+  var hint = phase === "final" ? "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59"
+    : phase === "makeup" ? "點名字即可打卡・補交至 " + md(dl.makeup) + " 23:59（列入下週結算）"
+    : "點名字即可打卡・準時截止 " + md(dl.onTime) + " 23:59";
+  var head = '<div class="reading-section"><div class="reading-section-title">💪 ' + title + "・" + missingMembers.length + ' 位</div>' +
+    '<p class="reading-section-hint">' + hint + "</p>";
+  if(!missingMembers.length)
+    return head + '<div class="unchecked-box"><div class="empty">🎉 全員都打卡完成了！</div></div></div>';
+  var list = missingMembers.map(function(x){
+    var inner = '<span class="avatar" style="background:' + AVATAR_COLORS[x.idx % AVATAR_COLORS.length] + '">' +
+      esc(Array.from(String(x.name).trim())[0] || "?") + "</span>" +
+      '<span class="u-name">' + esc(x.name) +
+      (x.streak ? ' <span class="muted small">🔥 連勝 ' + x.streak + " 週</span>" : "") + "</span>" +
+      '<span class="u-cta">' + (phase === "final" ? "🔒 本週已關閉" : "點我打卡") + "</span>";
+    return phase === "final"
+      ? '<button class="unchecked-name" disabled>' + inner + "</button>"
+      : '<button class="unchecked-name" data-action="add-record" data-board="reading" data-member="' + esc(x.name) + '">' + inner + "</button>";
+  }).join("");
+  return head + '<div class="unchecked-box">' + list + "</div></div>";
 }
 function renderBoard(board){
   if(board !== "reading"){ renderSimpleBoard(board); return; }
@@ -924,42 +962,14 @@ function renderBoard(board){
   var missingN = perMember.length - onTimeN - makeupN;
   var missingLabel = phase === "ontime" ? "待加油" : "未交";
   var rate = state.members.length ? Math.round(doneN / state.members.length * 100) : 0;
-  var shown = perMember.filter(function(x){
-    return state.filter === "all" || state.filter === x.status;
-  });
+  var doneMembers = perMember.filter(function(x){ return x.done; });
+  var missingMembers = perMember.filter(function(x){ return !x.done; });
+  var shelfMembers = (state.filter === "ontime" || state.filter === "makeup")
+    ? doneMembers.filter(function(x){ return x.status === state.filter; }) : doneMembers;
+  var sectionsHtml =
+    (state.filter === "missing" ? "" : readingShelfHtml(ws, shelfMembers, phase)) +
+    (state.filter === "ontime" || state.filter === "makeup" ? "" : readingUncheckedHtml(missingMembers, phase, dl));
 
-  var memberCards = shown.length ? shown.map(function(x){
-    var key = board + ":" + x.name;
-    var expanded = !!state.expanded[key];
-    var recHtml = "";
-    if(expanded){
-      recHtml = x.recs.length
-        ? x.recs.map(function(r){ return recordItemHtml(board, r); }).join("")
-        : '<div class="empty">本週還沒有紀錄</div>';
-      recHtml += phase === "final"
-        ? '<p class="muted small" style="text-align:center;font-weight:800">🔒 本週已關閉</p>'
-        : '<p><button class="btn primary block" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">＋ 新增打卡</button></p>';
-    }
-    return '<div class="member-card"><div class="row">' +
-      '<div class="avatar" style="background:' + AVATAR_COLORS[x.idx % AVATAR_COLORS.length] + '">' +
-        esc(Array.from(String(x.name).trim())[0] || "?") + "</div>" +
-      '<div class="grow"><span class="member-name">' + esc(x.name) + "</span></div>" +
-      (x.done
-        ? '<span class="done-tag">✅ ' + b.doneVerb + "・" + x.count + " " + b.unit +
-          '<span class="status-chip ' + x.status + '">' + (x.status === "ontime" ? "準時" : "補交") + "</span></span>"
-        : phase === "final"
-          ? '<button class="checkin-btn closed" disabled>🔒 本週已關閉</button>'
-          : '<button class="checkin-btn" data-action="add-record" data-board="' + board + '" data-member="' + esc(x.name) + '">點我打卡</button>') +
-      "</div>" +
-      '<div class="member-meta">🔥 連勝 ' + x.streak + " 週" +
-      (!x.done ?
-        (phase === "makeup" ? '<span class="status-chip missing">未交・補交至 ' + md(dl.makeup) + "</span>"
-          : phase === "final" ? '<span class="status-chip missing">未交</span>' : "") : "") +
-      (x.last ? '<div class="recent">最近打卡：' + esc(fmtDateTime(x.last)) + "</div>" : "") +
-      "</div>" +
-      '<button class="expand-btn" data-action="toggle-expand" data-key="' + esc(key) + '">' +
-      (expanded ? "▼ 收起紀錄" : "▶ " + b.expandLabel) + "</button>" + recHtml + "</div>";
-  }).join("") : '<div class="empty">這個分類目前沒有成員</div>';
 
   document.getElementById("app").innerHTML =
     backendBanner() +
@@ -984,10 +994,7 @@ function renderBoard(board){
         : phase === "makeup" ? "週二結算完成・補交至 " + md(dl.makeup) + " 23:59（列入下週結算）"
         : "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59") +
     "</div></div>" +
-    '<div class="view-switch" role="tablist" aria-label="閱讀檢視方式">' +
-    '<button data-action="reading-view" data-view="list" class="' + (state.readingView === "album" ? "" : "on") + '">📋 列表統計</button>' +
-    '<button data-action="reading-view" data-view="album" class="' + (state.readingView === "album" ? "on" : "") + '">📚 相簿書架</button></div>' +
-    (state.readingView === "album" ? readingAlbumHtml(ws) : memberCards) +
+    sectionsHtml +
     '<div class="fixed-bar"><div class="inner">' +
     '<button class="btn" data-action="copy-weekly">一鍵複製群組戰報</button>' +
     '<button class="btn" data-action="member-manage">成員管理</button>' +
@@ -1618,7 +1625,6 @@ document.addEventListener("click", function(e){
   else if(action === "copy-monthly") copyText(monthlyReportText(), "本月戰報已複製 📋");
   else if(action === "copy-weekly") copyText(weeklyReportText(state.board), "本週戰報已複製 📋");
   else if(action === "copy-overview") copyText(overviewReportText(state.board), "戰報已複製 📋");
-  else if(action === "reading-view"){ state.readingView = el.getAttribute("data-view") === "album" ? "album" : "list"; render(true); }
   else if(action === "toggle-album"){
     var aid = el.getAttribute("data-id");
     state.expandedAlbum = String(state.expandedAlbum) === String(aid) ? null : aid;
