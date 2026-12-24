@@ -158,7 +158,8 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .book-meta{display:block;font-size:12px;opacity:.75;line-height:1.35;word-break:break-word}
 /* ===== 閱讀分區（已打卡書架／未打卡名單） ===== */
 .reading-section{margin:16px 0 0}
-.reading-section-title{font-size:19px;font-weight:900;color:var(--deep);margin:0}
+.reading-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reading-section-title{font-size:19px;font-weight:900;color:var(--deep);margin:0;min-width:0}
 .reading-section-hint{color:var(--muted);font-size:13px;font-weight:700;margin:2px 0 0}
 .album-head{text-align:left;font-weight:900;color:var(--deep);margin:0}
 .album-hint{text-align:left;color:var(--muted);font-size:13px;font-weight:700;margin:2px 0 0}
@@ -961,8 +962,11 @@ function readingShelfHtml(ws, doneMembers, phase){
   doneMembers.forEach(function(x){
     x.recs.forEach(function(r){ if(readingTiming(r, ws) !== "late") recs.push(r); });
   });
-  var photoTotal = recs.reduce(function(n, r){ return n + (Array.isArray(r.photos) ? r.photos.length : 0); }, 0);
-  var head = '<div class="reading-section"><div class="reading-section-title">📚 已打卡書架・' + doneMembers.length + " 位・" + recs.length + " 筆・" + photoTotal + ' 張照片</div>' +
+  var head = '<div class="reading-section"><div class="reading-section-head"><div class="reading-section-title">📚 已打卡書架</div>' +
+    (phase === "final"
+      ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
+      : '<button class="add-btn" data-action="add-record" data-board="reading">＋ 新增打卡</button>') +
+    "</div>" +
     '<p class="reading-section-hint">用上方 ← → 切換週次・點封面照片放大・點書名看明細</p>';
   if(!recs.length)
     return head + '<div class="bookshelf"><div class="empty">本週還沒有人打卡，讀完第一篇就放上書架 📖</div><div class="shelf-plank"></div></div></div>';
@@ -1055,9 +1059,6 @@ function renderBoard(board){
     '<div class="dash compact">' +
     '<div class="dash-head"><button class="home-btn" data-action="home">← 回首頁</button>' +
     "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2>" +
-    (phase === "final"
-      ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
-      : '<button class="add-btn" data-action="add-record" data-board="reading">＋ 新增打卡</button>') +
     "</div>" +
     '<div class="week-nav"><button data-action="week-prev" aria-label="上一週">←</button>' +
     "<span>" + wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we) + "</span>" +
