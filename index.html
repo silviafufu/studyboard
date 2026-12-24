@@ -177,6 +177,35 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .unchecked-name .u-cta{background:#efece4;border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px;white-space:nowrap}
 .unchecked-name:disabled{opacity:.65}
 .unchecked-name:disabled .u-cta{background:#eee;color:#999}
+/* ===== 閱讀遲交／缺交資訊 ===== */
+.late-entry{width:100%;margin:0 0 14px;background:#fff;border:1px solid #ead9b8;border-radius:18px;box-shadow:var(--shadow);padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;color:var(--deep);font-weight:900}
+.late-entry small{display:block;color:var(--muted);font-size:13px;font-weight:700;margin-top:2px}
+.late-entry .arrow{font-size:22px;color:#b07a1e}
+.late-head{background:#fff4dc;border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.late-head h2{color:#6b4a12;margin:12px 0 4px}
+.late-controls{display:grid;gap:10px;margin:12px 0}
+.late-controls input,.late-controls select{margin-top:0}
+.late-filter-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.late-filter-row button{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 3px;font-weight:900;color:var(--muted);min-width:0;overflow-wrap:break-word}
+.late-filter-row button.on{background:#8a5a12;border-color:#8a5a12;color:#fff}
+.late-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px dashed var(--line)}
+.late-row:first-child{border-top:none}
+.late-row .avatar{width:42px;height:42px;flex-basis:42px;font-size:18px}
+.late-name{font-weight:900;color:var(--deep);overflow-wrap:break-word}
+.late-badge{margin-left:auto;flex:0 0 auto;background:#fde8e8;color:#a33;border-radius:999px;padding:5px 11px;font-weight:900;font-size:14px;white-space:nowrap}
+.late-badge.one{background:#fff0c9;color:#7a5a12}.late-badge.two{background:#ffe0bd;color:#8a4b12}
+.stats-sort{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.person-stat{border-top:1px dashed var(--line);padding:13px 2px}
+.person-stat:first-child{border-top:none}
+.person-stat-head{display:flex;align-items:center;gap:10px}
+.person-stat-head .avatar{width:40px;height:40px;flex-basis:40px;font-size:17px}
+.person-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px;text-align:center}
+.person-stat-grid>div{border-radius:13px;padding:8px 3px;background:#f5f8f2}
+.person-stat-grid>div.makeup{background:#fff5d9}.person-stat-grid>div.missing{background:#fdeeee}
+.person-stat-grid b{display:block;font-size:17px;color:var(--deep)}
+.person-stat-grid span{font-size:12px;color:var(--muted);font-weight:800}
+.rule-note{background:rgba(255,255,255,.72);border-radius:14px;padding:11px 13px;color:#6b4a12;font-size:14px;font-weight:700}
+@media(max-width:430px){.late-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.stats-sort{grid-template-columns:1fr}}
 /* ===== 成員卡 ===== */
 .member-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0}
 .avatar{width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:var(--deep)}
@@ -337,6 +366,8 @@ var state = {
   weekStart: null, filter: "all",
   expanded: {}, expandedComment: {}, expandedBook: null,
   expandedAlbum: null,
+  lateFilter: "all", lateSearch: "", statsSearch: "",
+  statsSort: "missingRate", statsDir: "desc",
   loading: true, loadError: "", dataReady: false, fromCache: false
 };
 
@@ -554,16 +585,17 @@ function parseCommentAudio(rec){
 function stripCommentAudio(text){
   return String(text || "").replace(/\s*\[\[comment-audio(?:-file)?:[A-Za-z0-9_\/-]+\]\]/g, "").trim();
 }
-/* ===== 閱讀板週結算規則（只針對閱讀板） =====
-   週定義：週一～週日（例：第51週 12/14-12/20、第52週 12/21-12/27）。
-   紀錄歸屬週由目前檢視週決定：date 欄存該週內日期作歸屬錨點，
-   createdAt 存實際送出日期時間（準時/補交依 createdAt 判斷、畫面顯示 createdAt）。
-   準時繳交：送出時間到該週下一個週一 23:59 為止（第51週到 12/21 23:59），週二結算。
-   補交期：之後到再下一個週一 23:59（第51週補交到 12/28 23:59），
-           補交期內繳的算補交、列入下週結算。
-   補交期過才送出的不列入該週結算（未交）。 */
+/* ===== 閱讀板週結算規則（只針對閱讀板，2026-12-24 Silvia 新規格） =====
+   週定義：週一～週日。紀錄歸屬週由目前檢視週決定：date 欄存該週內
+   日期作歸屬錨點，createdAt 存實際送出日期時間（準時/補交依 createdAt
+   判斷、畫面顯示 createdAt），1 篇即完成。
+   準時：當週週一 00:00～週日 23:59 內完成；次週週二結算準時名單，
+         還沒交先列「待補交」，不算缺交。
+   補交：週日 23:59 後到次次週週一 23:59 前，記補交（有交、不算準時）。
+   缺交：次次週週一 23:59 後仍未交，該週正式缺交並關閉。
+   例：12/28(一)-1/3(日) 當週，1/5(二) 結算準時，補交到 1/11(一)。 */
 function readingDeadlines(weekStart){
-  return {onTime: addDays(weekStart, 7), makeup: addDays(weekStart, 14), settle: addDays(weekStart, 8)};
+  return {onTime: addDays(weekStart, 6), makeup: addDays(weekStart, 14), settle: addDays(weekStart, 8)};
 }
 function submittedDateTW(rec){
   if(rec && rec.createdAt){
@@ -580,9 +612,9 @@ function readingTiming(rec, weekStart){
 }
 function readingPhase(weekStart){
   var dl = readingDeadlines(weekStart), today = todayTW();
-  if(today <= dl.onTime) return "ontime";   /* 還可準時繳交 */
-  if(today <= dl.makeup) return "makeup";   /* 週二已結算，補交期中 */
-  return "final";                           /* 補交期已過，結算定案 */
+  if(today <= dl.onTime) return "ontime";   /* 當週內，還可準時繳交 */
+  if(today <= dl.makeup) return "makeup";   /* 待補交期（次週週二結算準時） */
+  return "final";                           /* 補交期已過，正式缺交定案 */
 }
 function readingWeekStats(member, weekStart){
   var end = addDays(weekStart, 6), goal = boardGoal("reading");
@@ -599,6 +631,39 @@ function readingWeekStats(member, weekStart){
   var last = recs.length ? recs.map(function(r){ return r.createdAt || r.date; }).sort().pop() : "";
   return {recs: recs, onTime: onTime, makeup: makeup, late: late, count: effective,
           done: effective >= goal, status: status, last: last};
+}
+function readingSettledWeeks(){
+  var recs = boardRecords("reading").filter(function(r){ return r.date; });
+  if(!recs.length) return {startWeek: null, weeks: []};
+  var startWeek = recs.map(function(r){ return mondayOf(r.date); }).sort()[0];
+  var weeks = [], ws = startWeek, today = todayTW();
+  while(addDays(ws, 14) < today && weeks.length < 520){
+    weeks.push(ws);
+    ws = addDays(ws, 7);
+  }
+  return {startWeek: startWeek, weeks: weeks};
+}
+function readingLateStats(){
+  var settled = readingSettledWeeks(), total = settled.weeks.length;
+  var rows = state.members.map(function(member){
+    var counts = {ontime: 0, makeup: 0, missing: 0};
+    var statuses = settled.weeks.map(function(ws){
+      var status = readingWeekStats(member, ws).status;
+      counts[status]++;
+      return status;
+    });
+    var consecutiveMissing = 0;
+    for(var i = statuses.length - 1; i >= 0; i--){
+      if(statuses[i] !== "missing") break;
+      consecutiveMissing++;
+    }
+    function rate(n){ return total ? Math.round(n / total * 1000) / 10 : 0; }
+    return {name: member, total: total, ontime: counts.ontime, makeup: counts.makeup,
+      missing: counts.missing, ontimeRate: rate(counts.ontime),
+      makeupRate: rate(counts.makeup), missingRate: rate(counts.missing),
+      consecutiveMissing: consecutiveMissing};
+  });
+  return {startWeek: settled.startWeek, weeks: settled.weeks, total: total, rows: rows};
 }
 function readingAttributionDate(weekStart, today){
   var end = addDays(weekStart, 6);
@@ -881,10 +946,10 @@ function weeklyReportText(board){
     /* 未交／待加油名單只列名字，不顯示篇數；準時／補交保留篇數。 */
     lists[st.status].push(st.status === "missing" ? m : m + "（" + st.count + " 篇）");
   });
-  var missingLabel = phase === "ontime" ? "待加油" : "未交";
+  var missingLabel = phase === "ontime" ? "待加油" : (phase === "makeup" ? "待補交" : "缺交");
   return [b.emoji + " " + b.displayName + "戰報",
     wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we),
-    "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59（補交列入下週結算）" + (phase === "final" ? "・本週已關閉" : ""),
+    "準時截止 " + md(dl.onTime) + " 23:59・" + md(dl.settle) + "（週二）結算準時，補交到 " + md(dl.makeup) + " 23:59" + (phase === "final" ? "・本週已關閉，未交正式記缺交" : ""),
     "本週全群共 " + total + " 篇",
     "✅ 準時 " + lists.ontime.length + " 位：" + (lists.ontime.join("、") || "尚無"),
     "🕐 補交 " + lists.makeup.length + " 位：" + (lists.makeup.join("、") || "尚無"),
@@ -896,7 +961,7 @@ function recordItemHtml(board, r){
     var t = readingTiming(r, mondayOf(r.date));
     timingChip = t === "ontime" ? '<span class="status-chip ontime">準時</span>'
       : t === "makeup" ? '<span class="status-chip makeup">補交</span>'
-      : '<span class="status-chip late">逾期不計</span>';
+      : '<span class="status-chip late">逾期缺交</span>';
   }
   return '<div class="record" id="record-' + esc(r.id) + '"><div class="muted small">' +
     esc(fmtDateTime(r.createdAt || r.date)) +
@@ -1024,9 +1089,9 @@ function readingShelfHtml(ws, doneMembers, phase){
     "</div>";
 }
 function readingUncheckedHtml(missingMembers, phase, dl){
-  var title = phase === "final" ? "未交" : "未打卡";
-  var hint = phase === "final" ? "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59"
-    : phase === "makeup" ? "點名字即可打卡・補交至 " + md(dl.makeup) + " 23:59（列入下週結算）"
+  var title = phase === "final" ? "缺交" : (phase === "makeup" ? "待補交" : "未打卡");
+  var hint = phase === "final" ? "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59，未交正式記缺交"
+    : phase === "makeup" ? "點名字即可補交・補交至 " + md(dl.makeup) + " 23:59・" + md(dl.settle) + "（週二）結算準時名單"
     : "點名字即可打卡・準時截止 " + md(dl.onTime) + " 23:59";
   var head = '<div class="reading-section"><div class="reading-section-title">💪 ' + title + "・" + missingMembers.length + ' 位</div>' +
     '<p class="reading-section-hint">' + hint + "</p>";
@@ -1061,7 +1126,7 @@ function renderBoard(board){
   var onTimeN = perMember.filter(function(x){ return x.status === "ontime"; }).length;
   var makeupN = perMember.filter(function(x){ return x.status === "makeup"; }).length;
   var missingN = perMember.length - onTimeN - makeupN;
-  var missingLabel = phase === "ontime" ? "待加油" : "未交";
+  var missingLabel = phase === "ontime" ? "待加油" : (phase === "makeup" ? "待補交" : "缺交");
   var rate = state.members.length ? Math.round(doneN / state.members.length * 100) : 0;
   var doneMembers = perMember.filter(function(x){ return x.done; });
   var missingMembers = perMember.filter(function(x){ return !x.done; });
@@ -1092,15 +1157,92 @@ function renderBoard(board){
     '<button class="btn makeup' + (state.filter === "makeup" ? " active" : "") + '" data-action="filter" data-filter="makeup">🕐 補交 ' + makeupN + " 位</button>" +
     '<button class="btn beige' + (state.filter === "missing" ? " active" : "") + '" data-action="filter" data-filter="missing">' + missingLabel + " " + missingN + " 位</button></div>" +
     '<div class="settle-line">' +
-      (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59・補交至 " + md(dl.makeup) + " 23:59"
-        : phase === "makeup" ? "週二結算完成・補交至 " + md(dl.makeup) + " 23:59（列入下週結算）"
-        : "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59") +
+      (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59・" + md(dl.settle) + "（週二）結算準時・補交至 " + md(dl.makeup) + " 23:59"
+        : phase === "makeup" ? "待補交中・" + md(dl.settle) + "（週二）結算準時名單・補交至 " + md(dl.makeup) + " 23:59"
+        : "🔒 本週已關閉・補交截止 " + md(dl.makeup) + " 23:59，未交正式記缺交") +
     "</div></div>" +
+    '<button class="late-entry" data-action="open-late-info"><span>🕐 遲交／缺交資訊<small>連續缺交名單與每個人準時／補交／缺交統計</small></span><span class="arrow">›</span></button>' +
     sectionsHtml +
     '<div class="fixed-bar"><div class="inner">' +
     '<button class="btn" data-action="copy-weekly">一鍵複製群組戰報</button>' +
     '<button class="btn" data-action="member-manage">成員管理</button>' +
     "</div></div>";
+}
+
+/* ===== 閱讀遲交／缺交資訊頁 ===== */
+function lateBadge(n){
+  var cls = n >= 3 ? "" : (n === 2 ? " two" : " one");
+  return '<span class="late-badge' + cls + '">連續缺交 ' + (n >= 3 ? "3 週以上" : n + " 週") + "</span>";
+}
+function renderLateInfo(){
+  var data = readingLateStats();
+  var lateQuery = state.lateSearch.trim().toLowerCase();
+  var statsQuery = state.statsSearch.trim().toLowerCase();
+  var lateRows = data.rows.filter(function(r){
+    if(r.consecutiveMissing < 1) return false;
+    if(state.lateFilter === "1" && r.consecutiveMissing !== 1) return false;
+    if(state.lateFilter === "2" && r.consecutiveMissing !== 2) return false;
+    if(state.lateFilter === "3" && r.consecutiveMissing < 3) return false;
+    return !lateQuery || r.name.toLowerCase().indexOf(lateQuery) >= 0;
+  }).sort(function(a,b){
+    return b.consecutiveMissing - a.consecutiveMissing || b.missingRate - a.missingRate || compareMemberNames(a.name, b.name);
+  });
+  var sortKey = state.statsSort;
+  var statsRows = data.rows.filter(function(r){
+    return !statsQuery || r.name.toLowerCase().indexOf(statsQuery) >= 0;
+  }).sort(function(a,b){
+    var diff = a[sortKey] - b[sortKey];
+    if(diff) return state.statsDir === "asc" ? diff : -diff;
+    return b.consecutiveMissing - a.consecutiveMissing || compareMemberNames(a.name, b.name);
+  });
+  var startText = data.startWeek
+    ? "起算週：" + data.startWeek.slice(0,4) + " 年第 " + isoWeek(data.startWeek).week + " 週（" + md(data.startWeek) + " - " + md(addDays(data.startWeek, 6)) + "，看板最早閱讀紀錄所在週）"
+    : "尚無閱讀紀錄，暫無起算週";
+  var settledText = data.total
+    ? "已完成最終結算 " + data.total + " 週（最近結算週 " + md(data.weeks[data.weeks.length - 1]) + " - " + md(addDays(data.weeks[data.weeks.length - 1], 6)) + "）"
+    : "目前尚無已過補交期限、完成最終結算的週次";
+  var filterBtns = [["all","全部"],["1","連續缺交 1 週"],["2","連續缺交 2 週"],["3","連續缺交 3 週以上"]].map(function(x){
+    return '<button data-action="late-filter" data-filter="' + x[0] + '" class="' + (state.lateFilter === x[0] ? "on" : "") + '">' + x[1] + "</button>";
+  }).join("");
+  var lateHtml = lateRows.length ? lateRows.map(function(r){
+    var idx = state.members.indexOf(r.name);
+    return '<div class="late-row"><span class="avatar" style="background:' + AVATAR_COLORS[(idx < 0 ? 0 : idx) % AVATAR_COLORS.length] + '">' +
+      esc(Array.from(String(r.name).trim())[0] || "?") + '</span><div><div class="late-name">' + esc(r.name) + '</div>' +
+      '<div class="muted small">缺交率 ' + r.missingRate.toFixed(1) + '%・已結算 ' + r.total + ' 週</div></div>' + lateBadge(r.consecutiveMissing) + "</div>";
+  }).join("") : '<div class="empty">' + (data.total ? "目前沒有符合條件的連續缺交名單 🎉" : "尚無已結算週次，連續缺交還不列入") + "</div>";
+  var statsHtml = statsRows.length ? statsRows.map(function(r){
+    var idx = state.members.indexOf(r.name);
+    return '<div class="person-stat"><div class="person-stat-head"><span class="avatar" style="background:' + AVATAR_COLORS[(idx < 0 ? 0 : idx) % AVATAR_COLORS.length] + '">' +
+      esc(Array.from(String(r.name).trim())[0] || "?") + '</span><div class="grow"><div class="late-name">' + esc(r.name) + '</div>' +
+      '<div class="muted small">已結算 ' + r.total + ' 週' + (r.consecutiveMissing ? "・連續缺交 " + (r.consecutiveMissing >= 3 ? "3 週以上" : r.consecutiveMissing + " 週") : "") + '</div></div></div>' +
+      '<div class="person-stat-grid">' +
+      '<div><span>準時</span><b>' + r.ontime + ' 次</b><span>' + r.ontimeRate.toFixed(1) + '%</span></div>' +
+      '<div class="makeup"><span>補交</span><b>' + r.makeup + ' 次</b><span>' + r.makeupRate.toFixed(1) + '%</span></div>' +
+      '<div class="missing"><span>缺交</span><b>' + r.missing + ' 次</b><span>' + r.missingRate.toFixed(1) + '%</span></div>' +
+      "</div></div>";
+  }).join("") : '<div class="empty">找不到符合姓名的人</div>';
+
+  document.getElementById("app").innerHTML =
+    backendBanner() +
+    '<div class="late-head"><button class="btn small" data-action="back-reading">← 返回閱讀打卡</button>' +
+    '<h2>🕐 遲交／缺交資訊</h2>' +
+    '<p class="rule-note">準時：當週週一～週日 23:59 完成，次週週二結算準時名單，還沒交先列「待補交」。<br>' +
+    '補交：週日後到次次週週一 23:59 前補交，算有交但不算準時。<br>' +
+    '缺交：次次週週一 23:59 後仍未交，該週正式記缺交。連續缺交與個人統計只算已過補交期限、完成最終結算的週次。<br>' +
+    esc(startText) + "・" + esc(settledText) + "</p></div>" +
+    '<div class="card"><h3>連續缺交名單</h3>' +
+    '<div class="late-controls"><input type="text" id="late-search" placeholder="搜尋姓名" value="' + esc(state.lateSearch) + '">' +
+    '<div class="late-filter-row">' + filterBtns + "</div></div>" + lateHtml + "</div>" +
+    '<div class="card"><h3>個人整體統計</h3>' +
+    '<div class="late-controls"><input type="text" id="stats-search" placeholder="搜尋姓名" value="' + esc(state.statsSearch) + '">' +
+    '<div class="stats-sort"><select id="stats-sort" aria-label="排序方式">' +
+    '<option value="missingRate"' + (state.statsSort === "missingRate" ? " selected" : "") + '>依缺交率排序</option>' +
+    '<option value="ontimeRate"' + (state.statsSort === "ontimeRate" ? " selected" : "") + '>依準時率排序</option>' +
+    '<option value="makeupRate"' + (state.statsSort === "makeupRate" ? " selected" : "") + '>依補交率排序</option></select>' +
+    '<select id="stats-dir" aria-label="排序方向">' +
+    '<option value="desc"' + (state.statsDir === "desc" ? " selected" : "") + '>由高到低</option>' +
+    '<option value="asc"' + (state.statsDir === "asc" ? " selected" : "") + '>由低到高</option></select></div></div>' +
+    statsHtml + "</div>";
 }
 
 /* ===== 評論區 ===== */
@@ -1331,8 +1473,8 @@ function openRecordForm(board, presetMember, rec){
   if(board === "reading"){
     var wk = isoWeek(viewWeek), dl = readingDeadlines(viewWeek), phase = readingPhase(viewWeek);
     fields += '<p class="muted small">計入第 ' + wk.week + " 週 " + md(viewWeek) + " - " + md(addDays(viewWeek, 6)) + "・" +
-      (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59，補交到 " + md(dl.makeup) + " 23:59。"
-        : phase === "makeup" ? "本週準時截止已過，現在送出算補交（補交到 " + md(dl.makeup) + " 23:59，列入下週結算）。"
+      (phase === "ontime" ? "準時截止 " + md(dl.onTime) + " 23:59，" + md(dl.settle) + "（週二）結算準時，補交到 " + md(dl.makeup) + " 23:59。"
+        : phase === "makeup" ? "本週準時截止已過，現在送出算補交（補交到 " + md(dl.makeup) + " 23:59）。"
         : "🔒 本週已關閉（補交截止 " + md(dl.makeup) + " 23:59），不能再打卡。") + "</p>";
   }
   if(board === "reading"){
@@ -1695,7 +1837,8 @@ function openLightbox(rec, idx){
 
 /* ===== 主渲染與事件 ===== */
 function render(keepScroll){
-  if(state.view === "board") renderBoard(state.board);
+  if(state.view === "late-info") renderLateInfo();
+  else if(state.view === "board") renderBoard(state.board);
   else renderHome();
   if(!keepScroll) window.scrollTo(0, 0);
 }
@@ -1724,6 +1867,9 @@ document.addEventListener("click", function(e){
     state.weekStart = mondayOf(todayTW()); state.filter = "all";
     render();
   }
+  else if(action === "open-late-info"){ state.view = "late-info"; state.board = "reading"; render(); }
+  else if(action === "back-reading"){ state.view = "board"; state.board = "reading"; render(); }
+  else if(action === "late-filter"){ state.lateFilter = el.getAttribute("data-filter"); render(true); }
   else if(action === "copy-monthly") copyText(monthlyReportText(), "本月戰報已複製 📋");
   else if(action === "copy-weekly") copyText(weeklyReportText(state.board), "本週戰報已複製 📋");
   else if(action === "copy-overview") copyText(overviewReportText(state.board), "戰報已複製 📋");
@@ -1794,6 +1940,18 @@ document.addEventListener("click", function(e){
       render(true); refreshAfterChange(); toast("已刪除資源");
     }).catch(function(err){ el.disabled = false; toast(err.message || "刪除失敗，請稍後再試"); });
   }
+});
+document.addEventListener("input", function(e){
+  if(e.target.id !== "late-search" && e.target.id !== "stats-search") return;
+  var id = e.target.id, value = e.target.value, pos = e.target.selectionStart;
+  if(id === "late-search") state.lateSearch = value; else state.statsSearch = value;
+  render(true);
+  var next = document.getElementById(id);
+  if(next){ next.focus(); try{ next.setSelectionRange(pos, pos); }catch(err){} }
+});
+document.addEventListener("change", function(e){
+  if(e.target.id === "stats-sort"){ state.statsSort = e.target.value; render(true); }
+  else if(e.target.id === "stats-dir"){ state.statsDir = e.target.value; render(true); }
 });
 document.addEventListener("keydown", function(e){
   if(e.key === "Escape") closeModal();
