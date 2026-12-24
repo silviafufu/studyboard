@@ -214,6 +214,83 @@ a{color:var(--green2);font-weight:800;word-break:break-all}
 .skel{border-radius:14px;background:linear-gradient(100deg,#efe9dc 40%,#f7f2e7 50%,#efe9dc 60%);background-size:200% 100%;animation:skel 1.2s infinite}
 @keyframes skel{to{background-position:-200% 0}}
 .load-note{text-align:center;color:var(--muted);font-weight:700;font-size:14px;margin:10px 0}
+/* ===== 手機字體放大防跑版（LINE 內建瀏覽器 text autosizing／系統大字體） ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:clip;max-width:100%}
+img{max-width:100%}
+.wrap{width:100%;min-width:0}
+.btn{min-width:0;max-width:100%}
+.tabs button{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:break-word}
+.stats-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.monthly-row{grid-template-columns:minmax(64px,1.45fr) repeat(5,minmax(26px,.62fr))}
+.monthly-row .member-col{word-break:normal;overflow-wrap:break-word;min-width:0}
+.dash.compact .dash-head{flex-wrap:wrap}
+.dash.compact .home-btn{flex:0 1 auto}
+.dash.compact h2{flex:1 1 160px;min-width:0;overflow-wrap:break-word}
+.week-nav{min-width:0}
+.week-nav>span{flex:1 1 auto;min-width:0;text-align:center;overflow-wrap:break-word}
+.week-nav button{flex-shrink:0}
+.dash-stats{flex-wrap:wrap}
+.dash-stats>div{min-width:0}
+.dash-side{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+.filter-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.filter-row .btn{min-width:0;white-space:normal;overflow-wrap:break-word;line-height:1.25}
+.dash.compact .filter-row .btn{font-size:15px;padding:9px 4px;white-space:normal}
+.dash.compact .settle-line{overflow-wrap:break-word}
+.simple-head .head-row{flex-wrap:wrap}
+.simple-head .home-btn,.simple-head .add-btn{flex:0 1 auto;white-space:normal}
+.overview-tag{max-width:100%;overflow-wrap:break-word}
+.shelf-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.book{min-width:0}
+.book-title,.book-meta{word-break:normal;overflow-wrap:break-word}
+.unchecked-name{min-width:0}
+.unchecked-name .avatar{flex-shrink:0}
+.unchecked-name .u-name{flex:1 1 auto;min-width:0;word-break:normal;overflow-wrap:break-word}
+.unchecked-name .u-cta{flex:0 1 auto}
+.member-name{word-break:normal;overflow-wrap:break-word;min-width:0}
+.done-tag,.checkin-btn{white-space:normal;text-align:center}
+.fixed-bar .btn{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:break-word;line-height:1.3}
+.lightbox .bar{flex-wrap:wrap;justify-content:center}
+.lightbox .bar button{min-width:0}
+@media(max-width:430px){
+  .wrap{padding:12px 10px 110px}
+  h1{font-size:30px}
+  .dash.compact{padding:12px}
+  .dash.compact .dash-head{gap:8px}
+  .dash.compact .home-btn{font-size:13px;padding:6px 10px}
+  .dash.compact h2{font-size:17px;flex-basis:140px}
+  .dash.compact .week-nav{gap:8px;font-size:14px}
+  .dash.compact .week-nav button{width:36px;height:36px;flex-basis:36px}
+  .dash.compact .big-num{font-size:28px}
+  .dash.compact .dash-side{font-size:12px}
+  .dash.compact .dash-side .rate{font-size:13px}
+  .dash.compact .filter-row{gap:6px}
+  .dash.compact .filter-row .btn{font-size:14px;padding:8px 2px}
+  .bookshelf{padding:12px 10px 4px}
+  .shelf-row{gap:8px}
+  .book-title{font-size:13px}
+  .book-meta{font-size:11px}
+  .unchecked-box{padding:8px 10px}
+  .unchecked-name{gap:8px;padding:10px 0}
+  .unchecked-name .avatar{width:38px;height:38px;flex-basis:38px;font-size:16px}
+  .unchecked-name .u-name{font-size:15px}
+  .unchecked-name .u-cta{font-size:13px;padding:6px 10px}
+  .reading-section-title{font-size:17px}
+  .simple-head{padding:12px}
+  .simple-head h2{font-size:20px}
+  .overview-tag{font-size:14px;padding:5px 6px 5px 11px}
+  .fixed-bar{padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+  .fixed-bar .inner{gap:8px}
+  .fixed-bar .btn{font-size:14px;padding:11px 2px}
+  .card,.board-card,.member-card,.detail-card{padding:14px 12px}
+  .monthly-row{font-size:12px}
+}
+@media(max-width:360px){
+  .dash.compact .filter-row .btn{font-size:13px}
+  .dash.compact h2{font-size:16px}
+  .tabs button{font-size:14px;padding:9px 2px}
+  .unchecked-name .u-cta{font-size:12px;padding:5px 8px}
+}
 </style>
 </head>
 <body>
