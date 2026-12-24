@@ -131,7 +131,7 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .simple-head .home-btn{background:rgba(255,255,255,.85);border:none;border-radius:999px;padding:7px 14px;font-weight:800;color:var(--board-ink)}
 .simple-head h2{font-size:22px;color:var(--board-ink);margin:12px 0 2px;line-height:1.25}
 .simple-head .slogan{color:var(--board-ink);opacity:.75;font-size:14px;margin:0}
-.simple-head .add-btn{background:var(--board-accent);color:#fff;border:2px solid var(--board-ink);border-radius:999px;padding:11px 22px;font-size:17px;font-weight:900;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 16px rgba(90,70,50,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+.simple-head .add-btn{background:var(--board-accent);color:#fff;border:1.5px solid var(--board-ink);border-radius:999px;padding:8px 16px;font-size:15px;font-weight:900;letter-spacing:.02em;white-space:nowrap;box-shadow:0 3px 10px rgba(90,70,50,.20),inset 0 1px 0 rgba(255,255,255,.35)}
 .simple-head .add-btn:active{transform:translateY(1px)}
 .overview-box{background:rgba(255,255,255,.72);border-radius:16px;padding:12px 14px;margin-top:14px}
 .overview-box h3{color:var(--board-ink);font-size:15px;margin:0}
@@ -160,7 +160,7 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 /* ===== 閱讀分區（已打卡書架／未打卡名單） ===== */
 .reading-section{margin:16px 0 0}
 .reading-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.reading-section-head .add-btn{flex:0 0 auto;background:linear-gradient(180deg,#35956a,#1f6b47);color:#fff;border:2px solid #175c3a;border-radius:999px;padding:12px 24px;font-size:18px;font-weight:900;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 16px rgba(31,107,71,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.reading-section-head .add-btn{flex:0 0 auto;background:linear-gradient(180deg,#35956a,#1f6b47);color:#fff;border:1.5px solid #175c3a;border-radius:999px;padding:8px 16px;font-size:15px;font-weight:900;letter-spacing:.02em;white-space:nowrap;box-shadow:0 3px 10px rgba(31,107,71,.28),inset 0 1px 0 rgba(255,255,255,.35)}
 .reading-section-head .add-btn:active{transform:translateY(1px);box-shadow:0 3px 10px rgba(31,107,71,.35)}
 .reading-section-head .add-btn:disabled{background:#b9c4b4;border-color:#b9c4b4;box-shadow:none;font-size:15px;padding:10px 18px}
 .reading-section-title{font-size:19px;font-weight:900;color:var(--deep);margin:0;min-width:0}
@@ -283,8 +283,8 @@ img{max-width:100%}
   .unchecked-name .u-name{font-size:15px}
   .unchecked-name .u-cta{font-size:13px;padding:6px 10px}
   .reading-section-title{font-size:17px}
-  .reading-section-head .add-btn{font-size:16px;padding:10px 18px}
-  .simple-head .add-btn{font-size:16px;padding:10px 18px}
+  .reading-section-head .add-btn{font-size:14px;padding:7px 14px}
+  .simple-head .add-btn{font-size:14px;padding:7px 14px}
   .simple-head{padding:12px}
   .simple-head h2{font-size:20px}
   .overview-tag{font-size:14px;padding:5px 6px 5px 11px}
@@ -906,7 +906,7 @@ function recordItemHtml(board, r){
     thumbsHtml(r) +
     '<div class="row"><button class="btn small" data-action="edit-record" data-id="' + esc(r.id) + '">編輯這筆</button>' +
     '<button class="btn small danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除這筆</button></div>' +
-    (board === "reading" ? "" : commentHtml(r)) + "</div>";
+    ((board === "reading" || board === "math") ? "" : commentHtml(r)) + "</div>";
 }
 function overviewReportText(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
@@ -922,20 +922,21 @@ function detailRecordHtml(board, r){
     '<div class="time">' + esc(fmtDateTime(r.createdAt || r.date)) + "</div>" +
     (r.title ? '<div class="title-band">' + esc(b.titleLabel || "題目") + "：" + esc(r.title) + "</div>" : "") +
     (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
-    thumbsHtml(r) + commentHtml(r) +
+    thumbsHtml(r) + (board === "math" ? "" : commentHtml(r)) +
     '<div class="row" style="margin-top:12px"><button class="btn" data-action="edit-record" data-id="' + esc(r.id) + '">編輯打卡</button>' +
     '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">刪除打卡</button></div></div>';
 }
 function bookshelfHtml(board, recs){
-  if(!recs.length) return '<div class="bookshelf"><div class="empty">書架還空著，讀完第一本就放上來 📚</div><div class="shelf-plank"></div></div>';
+  var isMath = board === "math";
+  if(!recs.length) return '<div class="bookshelf"><div class="empty">' + (isMath ? "書架還空著，練完第一次就放上來 🔢" : "書架還空著，讀完第一本就放上來 📚") + '</div><div class="shelf-plank"></div></div>';
   var rows = "";
   for(var i = 0; i < recs.length; i += 3){
     rows += '<div class="shelf-row">' + recs.slice(i, i + 3).map(function(r){
       var photos = Array.isArray(r.photos) ? r.photos : [];
       var src = photos.length ? photoThumbUrl(photos[0]) : "";
       var cover = src
-        ? imgTag(src, photoFallbackUrl(photos[0]), 'alt="書封照片" loading="lazy" decoding="async"')
-        : '<span class="no-cover">📖</span>';
+        ? imgTag(src, photoFallbackUrl(photos[0]), 'alt="' + (isMath ? "練習照片" : "書封照片") + '" loading="lazy" decoding="async"')
+        : '<span class="no-cover">' + (isMath ? "🔢" : "📖") + '</span>';
       return '<button class="book' + (String(state.expandedBook) === String(r.id) ? " on" : "") + '" data-action="toggle-book" data-id="' + esc(r.id) + '">' +
         '<span class="book-cover">' + cover + "</span>" +
         '<span class="book-title">' + esc(r.title || "未命名") + "</span>" +
@@ -944,7 +945,7 @@ function bookshelfHtml(board, recs){
   }
   var open = recs.filter(function(r){ return String(r.id) === String(state.expandedBook); })[0];
   return '<div class="bookshelf">' + rows + "</div>" +
-    (open ? '<div class="detail-title">📖 ' + esc(open.title || "明細") + "</div>" + detailRecordHtml(board, open) : '<p class="muted small" style="text-align:center;font-weight:800">點一本書，看照片與明細</p>');
+    (open ? '<div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + "</div>" + detailRecordHtml(board, open) : '<p class="muted small" style="text-align:center;font-weight:800">' + (isMath ? "點一筆練習，看照片與明細" : "點一本書，看照片與明細") + "</p>");
 }
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
@@ -954,7 +955,8 @@ function renderSimpleBoard(board){
     return '<span class="overview-tag">' + esc(m) + '<span class="overview-count"><b>' + counts[m] + "</b> " + b.unit + "</span></span>";
   }).join("") : '<span class="muted">尚無打卡</span>';
   var isFinished = board.indexOf("Finished") > 0;
-  var details = isFinished ? bookshelfHtml(board, recs)
+  var isShelf = isFinished || board === "math";
+  var details = isShelf ? bookshelfHtml(board, recs)
     : (recs.length ? recs.map(function(r){ return detailRecordHtml(board, r); }).join("") : '<div class="empty">還沒有打卡紀錄</div>');
   var t = b.theme;
   document.getElementById("app").innerHTML =
@@ -965,7 +967,7 @@ function renderSimpleBoard(board){
     "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2>" +
     '<p class="slogan">' + esc(b.slogan || "") + "</p>" +
     '<div class="overview-box"><h3>打卡總覽</h3><div class="overview-tags">' + tags + "</div></div></div>" +
-    '<div class="detail-title">' + (isFinished ? "📚 我的書架" : "打卡明細") + "</div>" + details +
+    '<div class="detail-title">' + (board === "math" ? "📚 數學書架" : isFinished ? "📚 我的書架" : "打卡明細") + "</div>" + details +
     '<div class="fixed-bar"><div class="inner">' +
     '<button class="btn" data-action="copy-overview">一鍵複製群組戰報</button>' +
     '<button class="btn" data-action="member-manage">成員管理</button>' +
