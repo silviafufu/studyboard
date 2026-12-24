@@ -940,6 +940,17 @@ function renderHome(){
         }).join("") + "</div>";
     }).join("");
 
+  /* 每月戰報只顯示在每日打卡／完本分頁底下，成語小故事分頁不顯示。 */
+  var monthlyHtml = state.tab === "resources" ? "" :
+    '<div class="card pink"><span class="pill yellow">每月戰報</span>' +
+    "<h2 style=\"margin-top:8px\">" + p[0] + " 年 " + (+p[1]) + " 月戰報</h2>" +
+    (state.loading && !state.fromCache
+      ? '<div class="skel" style="height:120px;margin-top:10px"></div>'
+      : '<div class="muted">本月共打卡 ' + s.total + " 次・閱讀 " + s.readingPages + " 篇・參與 " + s.people + " 人</div>" +
+        '<div class="stats-grid">' + statCells + "</div>" +
+        '<div class="monthly-table">' + monthlyRows + "</div>") +
+    '<p><button class="btn primary block" data-action="copy-monthly">📋 複製本月戰報</button></p></div>';
+
   document.getElementById("app").innerHTML =
     '<span class="pill">LEARNING BOARD</span>' +
     "<h1>5樓雞娃虎媽</h1>" +
@@ -949,15 +960,7 @@ function renderHome(){
       '<button data-action="tab" data-tab="daily" class="' + (state.tab==="daily"?"on":"") + '">每日打卡</button>' +
       '<button data-action="tab" data-tab="finished" class="' + (state.tab==="finished"?"on":"") + '">完本</button>' +
       '<button data-action="tab" data-tab="resources" class="' + (state.tab==="resources"?"on":"") + '">成語小故事</button>' +
-    "</div>" + tabContent +
-    '<div class="card pink"><span class="pill yellow">每月戰報</span>' +
-    "<h2 style=\"margin-top:8px\">" + p[0] + " 年 " + (+p[1]) + " 月戰報</h2>" +
-    (state.loading && !state.fromCache
-      ? '<div class="skel" style="height:120px;margin-top:10px"></div>'
-      : '<div class="muted">本月共打卡 ' + s.total + " 次・閱讀 " + s.readingPages + " 篇・參與 " + s.people + " 人</div>" +
-        '<div class="stats-grid">' + statCells + "</div>" +
-        '<div class="monthly-table">' + monthlyRows + "</div>") +
-    '<p><button class="btn primary block" data-action="copy-monthly">📋 複製本月戰報</button></p></div>';
+    "</div>" + tabContent + monthlyHtml;
 }
 
 /* ===== 打卡看板（閱讀／作文／數學／完本共用版面） ===== */
