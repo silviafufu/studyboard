@@ -601,6 +601,17 @@ function boardRecords(board){
     });
 }
 function boardGoal(board){ return BOARDS[board].goal || 1; }
+/* 書架排序：所有打卡版書架照片一律依打卡時間 createdAt 最早到最晚，
+   由左到右、由上到下排列（成員名單／未打卡區／下拉選單仍維持 A-Z）。 */
+function sortOldestFirst(recs){
+  return (recs || []).slice().sort(function(a,b){
+    var ta = String(a.createdAt || a.date || ""), tb = String(b.createdAt || b.date || "");
+    if(ta !== tb) return ta < tb ? -1 : 1;
+    var da = String(a.date || ""), db = String(b.date || "");
+    if(da !== db) return da < db ? -1 : 1;
+    return String(a.id || "") < String(b.id || "") ? -1 : 1;
+  });
+}
 /* 照片雜湊標記：新打卡把照片內容雜湊存進 note 末尾標記（畫面不顯示），
    之後同成員再上傳同一張照片即可比對擋下。歷史紀錄無標記者無法比對內容。 */
 function parsePhotoKeys(note){
@@ -1022,6 +1033,7 @@ function detailRecordHtml(board, r, closeAction){
     (closeAction ? '　<button class="btn small" data-action="' + closeAction + '">✕ 關閉明細</button>' : "") + "</p></div>";
 }
 function bookshelfHtml(board, recs){
+  recs = sortOldestFirst(recs);
   var isMath = board === "math";
   if(!recs.length) return '<div class="bookshelf"><div class="empty">' + (isMath ? "書架還空著，練完第一次就放上來 🔢" : "書架還空著，讀完第一本就放上來 📚") + '</div><div class="shelf-plank"></div></div>';
   var rows = "";
@@ -1078,6 +1090,7 @@ function readingShelfHtml(ws, doneMembers, phase){
   doneMembers.forEach(function(x){
     x.recs.forEach(function(r){ if(readingTiming(r, ws) !== "late") recs.push(r); });
   });
+  recs = sortOldestFirst(recs);
   var head = '<div class="reading-section"><div class="reading-section-head"><div class="reading-section-title">📚 已打卡書架</div>' +
     (phase === "final"
       ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
