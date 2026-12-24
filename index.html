@@ -1007,17 +1007,16 @@ function bookshelfHtml(board, recs){
         ? imgTag(src, photoFallbackUrl(photos[0]), 'alt="' + (isMath ? "練習照片" : "書封照片") + '" loading="lazy" decoding="async"') +
           (photos.length > 1 ? '<span class="photo-count">📷 ' + photos.length + "</span>" : "")
         : '<span class="no-cover">' + (isMath ? "🔢" : "📖") + '</span>');
-      return '<div class="book' + (String(state.expandedBook) === String(r.id) ? " on" : "") + '">' +
+      /* 篇名與封面照片都直接開放大檢視（無照片時放大檢視顯示圖示與操作按鈕），不再展開明細區 */
+      return '<div class="book" id="record-' + esc(r.id) + '">' +
         '<button class="book-cover-btn" data-action="book-photo" data-id="' + esc(r.id) + '" aria-label="放大照片"><span class="book-cover">' + cover + "</span></button>" +
-        '<button class="book-info" data-action="toggle-book" data-id="' + esc(r.id) + '">' +
+        '<button class="book-info" data-action="book-photo" data-id="' + esc(r.id) + '" aria-label="放大照片">' +
         '<span class="book-title">' + esc(r.title || "未命名") + "</span>" +
         '<span class="book-meta">' + esc(r.member || "") + "・" + esc(fmtDateTime(r.createdAt || r.date)) + "</span></button></div>";
     }).join("") + '</div><div class="shelf-plank"></div>';
   }
-  var open = recs.filter(function(r){ return String(r.id) === String(state.expandedBook); })[0];
   return '<div class="bookshelf">' + rows + "</div>" +
-    (open ? '<div class="detail-head-row"><div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + "</div></div>" + detailRecordHtml(board, open, "close-book")
-          : '<p class="muted small" style="text-align:center;font-weight:800">點照片放大，可編輯／刪除／再新增打卡・點篇名開明細</p>');
+    '<p class="muted small" style="text-align:center;font-weight:800">點篇名或封面照片直接放大，可編輯／刪除／再新增打卡</p>';
 }
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
@@ -1987,13 +1986,9 @@ document.addEventListener("click", function(e){
     if(bookRec) openLightbox(bookRec, 0, true);
   }
   else if(action === "toggle-book"){
-    var bid = el.getAttribute("data-id");
-    state.expandedBook = String(state.expandedBook) === String(bid) ? null : bid;
-    render(true);
-    if(state.expandedBook){
-      var bcard = document.getElementById("record-" + state.expandedBook);
-      if(bcard) bcard.scrollIntoView({behavior:"smooth", block:"center"});
-    }
+    /* 數學／完本不再展開明細：點篇名／封面一律直接放大（舊 action 保留相容） */
+    var brec = findRecord(el.getAttribute("data-id"));
+    if(brec) openLightbox(brec, 0, true);
   }
   else if(action === "close-book"){ state.expandedBook = null; render(true); }
   else if(action === "close-album"){ state.expandedAlbum = null; render(true); }
