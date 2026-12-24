@@ -131,7 +131,8 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .simple-head .home-btn{background:rgba(255,255,255,.85);border:none;border-radius:999px;padding:7px 14px;font-weight:800;color:var(--board-ink)}
 .simple-head h2{font-size:22px;color:var(--board-ink);margin:12px 0 2px;line-height:1.25}
 .simple-head .slogan{color:var(--board-ink);opacity:.75;font-size:14px;margin:0}
-.simple-head .add-btn{background:var(--board-accent);color:#fff;border:none;border-radius:999px;padding:9px 16px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px rgba(90,70,50,.15)}
+.simple-head .add-btn{background:var(--board-accent);color:#fff;border:2px solid var(--board-ink);border-radius:999px;padding:11px 22px;font-size:17px;font-weight:900;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 16px rgba(90,70,50,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+.simple-head .add-btn:active{transform:translateY(1px)}
 .overview-box{background:rgba(255,255,255,.72);border-radius:16px;padding:12px 14px;margin-top:14px}
 .overview-box h3{color:var(--board-ink);font-size:15px;margin:0}
 .overview-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -159,6 +160,9 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 /* ===== 閱讀分區（已打卡書架／未打卡名單） ===== */
 .reading-section{margin:16px 0 0}
 .reading-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reading-section-head .add-btn{flex:0 0 auto;background:linear-gradient(180deg,#35956a,#1f6b47);color:#fff;border:2px solid #175c3a;border-radius:999px;padding:12px 24px;font-size:18px;font-weight:900;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 16px rgba(31,107,71,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.reading-section-head .add-btn:active{transform:translateY(1px);box-shadow:0 3px 10px rgba(31,107,71,.35)}
+.reading-section-head .add-btn:disabled{background:#b9c4b4;border-color:#b9c4b4;box-shadow:none;font-size:15px;padding:10px 18px}
 .reading-section-title{font-size:19px;font-weight:900;color:var(--deep);margin:0;min-width:0}
 .reading-section-hint{color:var(--muted);font-size:13px;font-weight:700;margin:2px 0 0}
 .album-head{text-align:left;font-weight:900;color:var(--deep);margin:0}
@@ -279,6 +283,8 @@ img{max-width:100%}
   .unchecked-name .u-name{font-size:15px}
   .unchecked-name .u-cta{font-size:13px;padding:6px 10px}
   .reading-section-title{font-size:17px}
+  .reading-section-head .add-btn{font-size:16px;padding:10px 18px}
+  .simple-head .add-btn{font-size:16px;padding:10px 18px}
   .simple-head{padding:12px}
   .simple-head h2{font-size:20px}
   .overview-tag{font-size:14px;padding:5px 6px 5px 11px}
@@ -306,6 +312,16 @@ var CONFIG = window.STUDYBOARD_CONFIG || {};
 var API_URL = (CONFIG.apiUrl || "").trim();
 var CONFIG_IDIOMS = Array.isArray(CONFIG.idioms) ? CONFIG.idioms : [];
 var DEFAULT_MEMBERS = ["Hardin","Hanny","Andy","Jamie","Ryan","Gina","麥麥","Jumbo","Ashley","Adamson","Audrey","Peihsuan","Belle","Jane","Joy","Fifi","Nini","Evelyn","Joyson","Ethan"];
+/* 名單一律 A-Z：英文名依字母排序（不分大小寫），中文名（如麥麥）排最後 */
+function compareMemberNames(a, b){
+  var sa = String(a || ""), sb = String(b || "");
+  var ea = /^[A-Za-z]/.test(sa), eb = /^[A-Za-z]/.test(sb);
+  if(ea !== eb) return ea ? -1 : 1;
+  var la = sa.toLowerCase(), lb = sb.toLowerCase();
+  if(la !== lb) return la < lb ? -1 : 1;
+  return sa < sb ? -1 : sa > sb ? 1 : 0;
+}
+function sortedMemberNames(names){ return (names || []).slice().sort(compareMemberNames); }
 var BOARDS = {
   reading:{name:"閱讀打卡看板",displayName:"閱讀測驗每週打卡看板",emoji:"📖",tab:"daily",unit:"篇",goal:1,doneVerb:"已完讀",totalLabel:"全群總篇數",expandLabel:"展開閱讀紀錄"},
   math:{name:"數學打卡看板",displayName:"數學打卡看板",emoji:"🔢",slogan:"每天練一點，數學越來越順。",tab:"daily",unit:"次",titleLabel:"練習簡述",theme:{bg:"#e3eefb",accent:"#5b8cc0",chip:"#d7e7f8",ink:"#234a73"}},
@@ -315,7 +331,7 @@ var BOARDS = {
 };
 
 var state = {
-  members: DEFAULT_MEMBERS.slice(),
+  members: sortedMemberNames(DEFAULT_MEMBERS),
   records: [], resources: [], idioms: CONFIG_IDIOMS.slice(),
   view: "home", board: null, tab: "daily",
   weekStart: null, filter: "all",
@@ -454,7 +470,7 @@ function loadCache(){
     var raw = localStorage.getItem(CACHE_KEY);
     if(!raw) return;
     var d = JSON.parse(raw);
-    if(Array.isArray(d.members) && d.members.length) state.members = d.members;
+    if(Array.isArray(d.members) && d.members.length) state.members = sortedMemberNames(d.members);
     if(Array.isArray(d.records)) state.records = d.records;
     if(Array.isArray(d.resources)) state.resources = d.resources;
     state.fromCache = true;
@@ -468,7 +484,7 @@ function fetchData(showLoading){
   if(!API_URL){ state.loading = false; render(true); return Promise.resolve(); }
   return api("bootstrap", {}).then(function(data){
     data = data || {};
-    if(Array.isArray(data.members) && data.members.length) state.members = data.members;
+    if(Array.isArray(data.members) && data.members.length) state.members = sortedMemberNames(data.members);
     state.records = Array.isArray(data.records) ? data.records : [];
     state.resources = Array.isArray(data.resources) ? data.resources : [];
     if(Array.isArray(data.idioms) && data.idioms.length) state.idioms = data.idioms;
@@ -668,7 +684,7 @@ function monthlyReportText(){
     lines.push(line);
   });
   lines.push("", "每人當月累計（閱讀／數學／中文完本／英文完本／數學完本）：");
-  Object.keys(s.perMember).forEach(function(m){
+  Object.keys(s.perMember).sort(compareMemberNames).forEach(function(m){
     lines.push(m + "：" + Object.keys(BOARDS).map(function(b){
       return s.perMember[m][b] + BOARDS[b].unit;
     }).join("／"));
@@ -825,7 +841,7 @@ function renderHome(){
   var shortNames = {reading:"閱讀",math:"數學",zhFinished:"中完",enFinished:"英完",mathFinished:"數完"};
   var monthlyRows = '<div class="monthly-row head"><span class="member-col">成員</span>' +
     Object.keys(BOARDS).map(function(b){ return "<span>" + shortNames[b] + "<br>" + BOARDS[b].unit + "</span>"; }).join("") + "</div>" +
-    Object.keys(s.perMember).map(function(m){
+    Object.keys(s.perMember).sort(compareMemberNames).map(function(m){
       return '<div class="monthly-row"><span class="member-col">' + esc(m) + "</span>" +
         Object.keys(BOARDS).map(function(b){
           var v = s.perMember[m][b];
@@ -895,7 +911,7 @@ function recordItemHtml(board, r){
 function overviewReportText(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
   recs.forEach(function(r){ if(r.member) counts[r.member] = (counts[r.member] || 0) + 1; });
-  var people = Object.keys(counts).sort(function(a,b2){ return counts[b2] - counts[a] || state.members.indexOf(a) - state.members.indexOf(b2); });
+  var people = Object.keys(counts).sort(compareMemberNames);
   return [b.emoji + " " + b.displayName + "戰報", "共打卡 " + recs.length + " " + b.unit + "，參與 " + people.length + " 人",
     people.length ? people.map(function(m){ return m + "：" + counts[m] + " " + b.unit; }).join("、") : "尚無打卡"].join("\n");
 }
@@ -933,7 +949,7 @@ function bookshelfHtml(board, recs){
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
   recs.forEach(function(r){ if(r.member) counts[r.member] = (counts[r.member] || 0) + 1; });
-  var people = Object.keys(counts).sort(function(a,b2){ return counts[b2] - counts[a] || state.members.indexOf(a) - state.members.indexOf(b2); });
+  var people = Object.keys(counts).sort(compareMemberNames);
   var tags = people.length ? people.map(function(m){
     return '<span class="overview-tag">' + esc(m) + '<span class="overview-count"><b>' + counts[m] + "</b> " + b.unit + "</span></span>";
   }).join("") : '<span class="muted">尚無打卡</span>';
@@ -1122,8 +1138,8 @@ function openModal(html){
 }
 function closeModal(){ document.getElementById("overlay").innerHTML = ""; }
 function memberOptions(selected){
-  var names = state.members.slice();
-  if(selected && names.indexOf(selected) < 0) names.unshift(selected);
+  var names = sortedMemberNames(state.members);
+  if(selected && names.indexOf(selected) < 0){ names.push(selected); names.sort(compareMemberNames); }
   var placeholder = selected ? "" : '<option value="" selected>請選擇上傳者</option>';
   return placeholder + names.map(function(m){
     return '<option value="' + esc(m) + '"' + (m === selected ? " selected" : "") + ">" + esc(m) + "</option>";
@@ -1652,7 +1668,7 @@ function openMemberManage(){
 }
 function memberAction(action, payload, okMsg){
   api(action, payload).then(function(data){
-    if(data && Array.isArray(data.members)) state.members = data.members;
+    if(data && Array.isArray(data.members)) state.members = sortedMemberNames(data.members);
     render(true); openMemberManage(); refreshAfterChange(); toast(okMsg);
   }).catch(function(err){ toast(err.message || "操作失敗，請稍後再試"); });
 }
