@@ -1009,15 +1009,14 @@ function bookshelfHtml(board, recs){
       var cover = src
         ? imgTag(src, photoFallbackUrl(photos[0]), 'alt="' + (isMath ? "練習照片" : "書封照片") + '" loading="lazy" decoding="async"')
         : '<span class="no-cover">' + (isMath ? "🔢" : "📖") + '</span>';
-      return '<button class="book' + (String(state.expandedBook) === String(r.id) ? " on" : "") + '" data-action="toggle-book" data-id="' + esc(r.id) + '">' +
+      return '<button class="book" data-action="book-photo" data-id="' + esc(r.id) + '">' +
         '<span class="book-cover">' + cover + "</span>" +
         '<span class="book-title">' + esc(r.title || "未命名") + "</span>" +
         '<span class="book-meta">' + esc(r.member || "") + "・" + esc(fmtDateTime(r.createdAt || r.date)) + "</span></button>";
     }).join("") + '</div><div class="shelf-plank"></div>';
   }
-  var open = recs.filter(function(r){ return String(r.id) === String(state.expandedBook); })[0];
   return '<div class="bookshelf">' + rows + "</div>" +
-    (open ? '<div class="detail-head-row"><div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + "</div></div>" + detailRecordHtml(board, open, "close-book") : '<p class="muted small" style="text-align:center;font-weight:800">' + (isMath ? "點一筆練習，看照片與明細" : "點一本書，看照片與明細") + "</p>");
+    '<p class="muted small" style="text-align:center;font-weight:800">' + (isMath ? "點一筆練習，直接看放大照片" : "點一本書，直接看放大照片") + "</p>";
 }
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
@@ -1825,19 +1824,29 @@ function memberAction(action, payload, okMsg){
 }
 
 /* ===== 照片放大 ===== */
-function openLightbox(rec, idx){
+function openLightbox(rec, idx, showActions){
   var photos = (rec.photos || []).filter(function(p){ return photoFullUrl(p); });
-  if(!photos.length) return;
-  var i = Math.min(Math.max(idx || 0, 0), photos.length - 1);
+  if(!photos.length && !showActions) return;
+  var i = photos.length ? Math.min(Math.max(idx || 0, 0), photos.length - 1) : 0;
   function draw(){
-    var src = photoFullUrl(photos[i]);
+    var main = photos.length
+      ? imgTag(photoFullUrl(photos[i]), photoFallbackUrl(photos[i]), 'alt="打卡照片放大"')
+      : '<div style="font-size:72px;line-height:1.2">' + (rec.board === "math" ? "🔢" : "📖") + "</div>";
+    var nav = photos.length > 1
+      ? '<button id="lb-prev">‹ 上一張</button><span>' + (i + 1) + " / " + photos.length + '</span><button id="lb-next">下一張 ›</button>'
+      : (photos.length === 1 ? "<span>1 / 1</span>" : "");
+    var actions = showActions
+      ? '<button data-action="edit-record" data-id="' + esc(rec.id) + '">✏️ 編輯打卡</button>' +
+        '<button data-action="delete-record" data-id="' + esc(rec.id) + '">🗑️ 刪除打卡</button>'
+      : "";
     document.getElementById("overlay").innerHTML =
-      '<div class="lightbox">' + imgTag(src, photoFallbackUrl(photos[i]), 'alt="打卡照片放大"') +
-      '<div class="bar"><button id="lb-prev">‹ 上一張</button><span>' + (i + 1) + " / " + photos.length + '</span>' +
-      '<button id="lb-next">下一張 ›</button><button id="lb-close">關閉 ✕</button></div></div>';
+      '<div class="lightbox">' + main +
+      '<div class="bar">' + nav + actions + '<button id="lb-close">關閉 ✕</button></div></div>';
     document.getElementById("lb-close").addEventListener("click", closeModal);
-    document.getElementById("lb-prev").addEventListener("click", function(){ i = (i - 1 + photos.length) % photos.length; draw(); });
-    document.getElementById("lb-next").addEventListener("click", function(){ i = (i + 1) % photos.length; draw(); });
+    if(photos.length > 1){
+      document.getElementById("lb-prev").addEventListener("click", function(){ i = (i - 1 + photos.length) % photos.length; draw(); });
+      document.getElementById("lb-next").addEventListener("click", function(){ i = (i + 1) % photos.length; draw(); });
+    }
   }
   draw();
 }
@@ -1860,16 +1869,10 @@ document.addEventListener("click", function(e){
   else if(action === "close-modal") closeModal();
   else if(action === "tab"){ state.tab = el.getAttribute("data-tab"); render(); }
   else if(action === "home"){ state.view = "home"; state.board = null; state.expandedBook = null; render(); }
-  else if(action === "toggle-book"){
-    var bid = el.getAttribute("data-id");
-    state.expandedBook = String(state.expandedBook) === String(bid) ? null : bid;
-    render(true);
-    if(state.expandedBook){
-      var card = document.getElementById("record-" + state.expandedBook);
-      if(card) card.scrollIntoView({behavior:"smooth", block:"center"});
-    }
+  else if(action === "book-photo"){
+    var bookRec = findRecord(el.getAttribute("data-id"));
+    if(bookRec) openLightbox(bookRec, 0, true);
   }
-  else if(action === "close-book"){ state.expandedBook = null; render(true); }
   else if(action === "close-album"){ state.expandedAlbum = null; render(true); }
   else if(action === "open-board"){
     state.board = el.getAttribute("data-board"); state.view = "board"; state.expandedBook = null;
@@ -1914,7 +1917,7 @@ document.addEventListener("click", function(e){
     el.disabled = true;
     api("deleteRecord", {id: r2.id}).then(function(){
       state.records = state.records.filter(function(r){ return String(r.id) !== String(r2.id); });
-      render(true); refreshAfterChange(); toast("已刪除這筆打卡");
+      closeModal(); render(true); refreshAfterChange(); toast("已刪除這筆打卡");
     }).catch(function(err){ el.disabled = false; toast(err.message || "刪除失敗，請稍後再試"); });
   }
   else if(action === "photo"){
