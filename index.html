@@ -396,13 +396,28 @@ function photoId(p){
 }
 function photoThumbUrl(p){
   var id = photoId(p);
-  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w400";
+  /* 書架封面實際顯示約 110-190px，w320 已夠 Retina 用，檔案比 w400 小約三成 */
+  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w320";
+  return safeUrl(p && p.thumb);
+}
+function photoSizedUrl(p, size){
+  var id = photoId(p);
+  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=" + size;
   return safeUrl(p && p.thumb);
 }
 function photoFullUrl(p){
-  var id = photoId(p);
-  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w1600";
-  return safeUrl(p && p.thumb);
+  /* 放大檢視先載 w800（約為 w1600 的三分之一大小，手機螢幕已清晰），
+     之後背景補載 w1600 換上，捏合放大也清楚。 */
+  return photoSizedUrl(p, "w800");
+}
+function photoOriginalUrl(p){ return photoSizedUrl(p, "w1600"); }
+var preloadedPhotos = {};
+function preloadPhoto(url){
+  if(!url || preloadedPhotos[url]) return;
+  preloadedPhotos[url] = true;
+  var im = new Image();
+  im.referrerPolicy = "no-referrer";
+  im.src = url;
 }
 function photoFallbackUrl(p){
   var id = photoId(p);
@@ -1301,30 +1316,89 @@ function memberOptions(selected){
 }
 
 /* ===== 照片壓縮 ===== */
-function compressImage(file){
-  return new Promise(function(resolve, reject){
-    var url = URL.createObjectURL(file);
-    var img = new Image();
-    img.onload = function(){
-      URL.revokeObjectURL(url);
-      var scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-      var canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-      resolve({
-        name: String(file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg",
-        mime: "image/jpeg",
-        data: dataUrl.split(",")[1] || ""
+/* 壓縮：最長邊 1600、JPEG 0.80，作業字跡保持清晰；
+   若檔案仍 >650KB，自動降品質/尺寸再壓，避免上傳 payload 過大拖慢。
+   用 createImageBitmap + canvas.toBlob 非同步處理，不卡畫面；
+   同時產生 240px 小預覽圖，表單預覽不用解碼整張原圖。 */
+function loadBitmap(file){
+  if(window.createImageBitmap){
+    try{
+      return createImageBitmap(file, {imageOrientation: "from-image"}).catch(function(){
+        return createImageBitmap(file);
       });
-    };
+    }catch(e){ /* 舊瀏覽器不支援 options，往下走 Image */ }
+  }
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function(){ URL.revokeObjectURL(url); resolve(img); };
     img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("照片讀取失敗，請換一張試試")); };
     img.src = url;
   });
 }
+function canvasBlob(canvas, quality){
+  return new Promise(function(resolve){
+    if(canvas.toBlob) canvas.toBlob(resolve, "image/jpeg", quality);
+    else{
+      try{
+        var bin = atob(canvas.toDataURL("image/jpeg", quality).split(",")[1] || "");
+        var arr = new Uint8Array(bin.length);
+        for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        resolve(new Blob([arr], {type: "image/jpeg"}));
+      }catch(e){ resolve(null); }
+    }
+  });
+}
+function blobBase64(blob){
+  return new Promise(function(resolve, reject){
+    var r = new FileReader();
+    r.onload = function(){ resolve(String(r.result || "").split(",")[1] || ""); };
+    r.onerror = function(){ reject(new Error("照片讀取失敗，請換一張試試")); };
+    r.readAsDataURL(blob);
+  });
+}
+function compressImage(file){
+  return loadBitmap(file).then(function(img){
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    function encode(maxSide, quality){
+      var scale = Math.min(1, maxSide / Math.max(iw, ih));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(iw * scale));
+      canvas.height = Math.max(1, Math.round(ih * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvasBlob(canvas, quality);
+    }
+    var preview = "";
+    try{
+      var ps = Math.min(1, 240 / Math.max(iw, ih));
+      var pc = document.createElement("canvas");
+      pc.width = Math.max(1, Math.round(iw * ps));
+      pc.height = Math.max(1, Math.round(ih * ps));
+      pc.getContext("2d").drawImage(img, 0, 0, pc.width, pc.height);
+      preview = pc.toDataURL("image/jpeg", 0.7);
+    }catch(e){}
+    return encode(1600, 0.80).then(function(blob){
+      if(blob && blob.size > 650 * 1024) return encode(1600, 0.70);
+      return blob;
+    }).then(function(blob){
+      if(blob && blob.size > 650 * 1024) return encode(1280, 0.72);
+      return blob;
+    }).then(function(blob){
+      if(img.close) img.close();
+      if(!blob) throw new Error("照片讀取失敗，請換一張試試");
+      return blobBase64(blob).then(function(data){
+        return {
+          name: String(file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg",
+          mime: "image/jpeg",
+          data: data,
+          bytes: blob.size,
+          preview: preview
+        };
+      });
+    });
+  });
+}
 function fetchExistingPhoto(photo){
-  var src = photoFullUrl(photo) || photoFallbackUrl(photo);
+  var src = photoOriginalUrl(photo) || photoFallbackUrl(photo);
   if(!src) return Promise.reject(new Error("舊照片網址無效"));
   return fetch(src).then(function(res){
     if(!res.ok) throw new Error("舊照片下載失敗，請勾選「用新上傳的照片完全取代舊照片」並重新上傳要保留的照片");
@@ -1355,18 +1429,18 @@ function photoFileKey(file){
   }).catch(function(){ return fallback; });
 }
 function addSelectedFiles(existing, incoming){
-  /* existing/incoming 皆為 {file, key}；重複的不排除，標記 dup 讓送出時擋下 */
+  /* existing/incoming 皆為 {file, key}；重複的不排除，標記 dup 讓送出時擋下。
+     多張照片的內容雜湊平行計算，不再一張等一張。 */
   var items = existing.slice(), keys = {}, duplicates = 0;
   items.forEach(function(it){ keys[it.key] = true; });
-  var chain = Promise.resolve();
-  incoming.forEach(function(f){
-    chain = chain.then(function(){ return photoFileKey(f); }).then(function(k){
-      var dup = !!keys[k];
-      if(dup) duplicates++; else keys[k] = true;
-      items.push({file: f, key: k, dup: dup});
+  return Promise.all(incoming.map(function(f){ return photoFileKey(f); })).then(function(ks){
+    incoming.forEach(function(f, i){
+      var dup = !!keys[ks[i]];
+      if(dup) duplicates++; else keys[ks[i]] = true;
+      items.push({file: f, key: ks[i], dup: dup});
     });
+    return {items: items, duplicates: duplicates};
   });
-  return chain.then(function(){ return {items: items, duplicates: duplicates}; });
 }
 function memberPhotoKeys(member, excludeId){
   var set = {};
@@ -1434,8 +1508,9 @@ function hammingHex(a, b){
 function checkHistoryPhotoDuplicates(member, items, excludeId){
   if(!items.length) return Promise.resolve({duplicate: false, unmarked: 0, unreadable: 0});
   return Promise.all(items.map(function(it){
-    return it.dhash ? Promise.resolve(it.dhash)
-      : dHashFromBlob(it.file).then(function(h){ it.dhash = h; return h; });
+    if(it.dhash) return Promise.resolve(it.dhash);
+    if(it.dhashPromise) return it.dhashPromise;
+    return dHashFromBlob(it.file).then(function(h){ it.dhash = h; return h; });
   })).then(function(newHashes){
     var unreadable = newHashes.filter(function(h){ return !h; }).length;
     if(unreadable) return {duplicate: false, unmarked: 0, unreadable: unreadable};
@@ -1538,16 +1613,36 @@ function openRecordForm(board, presetMember, rec){
   var selectedFiles = [], hashingPhotos = false;
   function drawNewPhotos(){
     var box = document.getElementById("new-photo-preview");
+    if(!box) return;
     box.innerHTML = selectedFiles.map(function(it, i){
-      return '<figure><img src="' + URL.createObjectURL(it.file) + '" alt="新照片預覽">' +
+      if(!it.objectUrl) it.objectUrl = URL.createObjectURL(it.file);
+      return '<figure><img src="' + (it.previewUrl || it.objectUrl) + '" alt="新照片預覽" decoding="async">' +
         (it.dup ? '<br><span class="dup-badge">⚠️ 重複照片</span>' : "") +
         '<br><button type="button" class="btn small danger" data-remove-new="' + i + '">移除</button></figure>';
     }).join("");
     box.querySelectorAll("[data-remove-new]").forEach(function(btn){
       btn.addEventListener("click", function(){
-        selectedFiles.splice(Number(btn.getAttribute("data-remove-new")), 1);
+        var removed = selectedFiles.splice(Number(btn.getAttribute("data-remove-new")), 1)[0];
+        if(removed && removed.objectUrl) URL.revokeObjectURL(removed.objectUrl);
         drawNewPhotos();
       });
+    });
+  }
+  /* 選好照片就先在背景壓縮＋算防重複雜湊，填表單的時間先做完，
+     按送出時不用再等壓縮，直接上傳。 */
+  function prepareSelectedFiles(){
+    selectedFiles.forEach(function(it){
+      if(!it.dhashPromise){
+        it.dhashPromise = dHashFromBlob(it.file).then(function(h){ it.dhash = h; return h; });
+      }
+      if(!it.compressedPromise){
+        it.compressedPromise = compressImage(it.file).then(function(c){
+          it.compressed = c;
+          if(c.preview){ it.previewUrl = c.preview; drawNewPhotos(); }
+          return c;
+        });
+        it.compressedPromise.catch(function(){ /* 送出時會再顯示錯誤 */ });
+      }
     });
   }
   fileInput.addEventListener("change", function(){
@@ -1559,6 +1654,7 @@ function openRecordForm(board, presetMember, rec){
       selectedFiles = result.items;
       hashingPhotos = false;
       drawNewPhotos();
+      prepareSelectedFiles();
       if(result.duplicates) toast("有 " + result.duplicates + " 張重複照片，請移除重複的那張，否則不能完成打卡 🚫");
     }).catch(function(){
       hashingPhotos = false;
@@ -1663,12 +1759,17 @@ function openRecordForm(board, presetMember, rec){
       }
     }
 
-    submitBtn.disabled = true; submitBtn.textContent = "送出中…";
-    var jobs = files.map(compressImage);
+    submitBtn.disabled = true; submitBtn.textContent = "照片準備中…";
+    var jobs = selectedFiles.map(function(it){
+      return it.compressedPromise || compressImage(it.file);
+    });
     if(isEdit && willReplace && !replaceAll){
       jobs = keptPhotos.map(fetchExistingPhoto).concat(jobs);
     }
     Promise.all(jobs).then(function(photos){
+      var totalBytes = photos.reduce(function(n, ph){ return n + (ph.bytes || Math.round((ph.data || "").length * 3 / 4)); }, 0);
+      submitBtn.textContent = "上傳中…（" + photos.length + " 張，約 " +
+        (totalBytes >= 1048576 ? (totalBytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(totalBytes / 1024)) + " KB") + "）";
       var seenData = {}, dupPhoto = false;
       photos.forEach(function(ph){
         if(seenData[ph.data]) dupPhoto = true;
@@ -1833,8 +1934,11 @@ function openLightbox(rec, idx, showActions){
   if(!photos.length && !showActions) return;
   var i = photos.length ? Math.min(Math.max(idx || 0, 0), photos.length - 1) : 0;
   function draw(){
+    /* 漸進載入：先顯示書架已快取的 w320 縮圖（幾乎即時），
+       w800 載好換上（手機已清晰），w1600 背景補載後再換（捏合放大清楚）。 */
     var main = photos.length
-      ? imgTag(photoFullUrl(photos[i]), photoFallbackUrl(photos[i]), 'alt="打卡照片放大"')
+      ? imgTag(photoThumbUrl(photos[i]), photoFallbackUrl(photos[i]),
+          'alt="打卡照片放大" id="lb-img" fetchpriority="high" decoding="async"')
       : '<div style="font-size:72px;line-height:1.2">' + (rec.board === "math" ? "🔢" : "📖") + "</div>";
     var nav = photos.length > 1
       ? '<button id="lb-prev">‹ 上一張</button><span>' + (i + 1) + " / " + photos.length + '</span><button id="lb-next">下一張 ›</button>'
@@ -1847,6 +1951,25 @@ function openLightbox(rec, idx, showActions){
       '<div class="lightbox">' + main +
       '<div class="bar">' + nav + actions + '<button id="lb-close">關閉 ✕</button></div></div>';
     document.getElementById("lb-close").addEventListener("click", closeModal);
+    if(photos.length){
+      var cur = i, el = document.getElementById("lb-img");
+      var mid = new Image(); mid.referrerPolicy = "no-referrer";
+      mid.onload = function(){
+        if(cur !== i || !document.body.contains(el)) return;
+        el.src = mid.src;
+        var big = new Image(); big.referrerPolicy = "no-referrer";
+        big.onload = function(){
+          if(cur === i && document.body.contains(el)) el.src = big.src;
+        };
+        big.src = photoOriginalUrl(photos[cur]);
+      };
+      mid.src = photoFullUrl(photos[cur]);
+      /* 預載上一張/下一張，切換時不用再等 */
+      if(photos.length > 1){
+        preloadPhoto(photoFullUrl(photos[(i + 1) % photos.length]));
+        preloadPhoto(photoFullUrl(photos[(i - 1 + photos.length) % photos.length]));
+      }
+    }
     if(photos.length > 1){
       document.getElementById("lb-prev").addEventListener("click", function(){ i = (i - 1 + photos.length) % photos.length; draw(); });
       document.getElementById("lb-next").addEventListener("click", function(){ i = (i + 1) % photos.length; draw(); });
@@ -1863,6 +1986,15 @@ function render(keepScroll){
   if(!keepScroll) window.scrollTo(0, 0);
 }
 
+/* 手指按下去就先預載放大圖，點開時已載好大半 */
+document.addEventListener("pointerdown", function(e){
+  var el = e.target.closest ? e.target.closest('[data-action="photo"],[data-action="book-photo"]') : null;
+  if(!el) return;
+  var rec = findRecord(el.getAttribute("data-id"));
+  if(!rec || !rec.photos || !rec.photos.length) return;
+  var idx = Number(el.getAttribute("data-idx")) || 0;
+  if(rec.photos[idx]) preloadPhoto(photoFullUrl(rec.photos[idx]));
+}, {passive: true});
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-action]");
   if(!el) return;
