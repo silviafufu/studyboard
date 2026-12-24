@@ -484,6 +484,9 @@ function mondayOf(dateStr){
   d.setUTCDate(d.getUTCDate() - dow);
   return fmtDate(d);
 }
+/* 閱讀看板只顯示 2026 第51週（12/14-12/20）起，51週以前不顯示（Silvia 2026-12-24） */
+var READING_FIRST_WEEK = "2026-12-14";
+function clampReadingWeek(ws){ return ws < READING_FIRST_WEEK ? READING_FIRST_WEEK : ws; }
 function isoWeek(dateStr){
   var d = parseDate(dateStr);
   var day = (d.getUTCDay() + 6) % 7;
@@ -578,7 +581,7 @@ function refreshAfterChange(){
 function showRecord(board, saved){
   state.view = "board"; state.board = board;
   if(saved){
-    state.weekStart = mondayOf(saved.date || todayTW());
+    state.weekStart = clampReadingWeek(mondayOf(saved.date || todayTW()));
     state.filter = "all";
     if(saved.member) state.expanded[board + ":" + saved.member] = true;
   }
@@ -677,6 +680,7 @@ function readingSettledWeeks(){
   var recs = boardRecords("reading").filter(function(r){ return r.date; });
   if(!recs.length) return {startWeek: null, weeks: []};
   var startWeek = recs.map(function(r){ return mondayOf(r.date); }).sort()[0];
+  if(startWeek < READING_FIRST_WEEK) startWeek = READING_FIRST_WEEK;
   var weeks = [], ws = startWeek, today = todayTW();
   while(addDays(ws, 14) < today && weeks.length < 520){
     weeks.push(ws);
@@ -723,7 +727,7 @@ function countInWeek(member, board, weekStart){
 function streakWeeks(member, board, weekStart){
   var goal = boardGoal(board), start = weekStart, n = 0;
   if(countInWeek(member, board, start) < goal) start = addDays(start, -7);
-  while(countInWeek(member, board, start) >= goal && n < 260){ n++; start = addDays(start, -7); }
+  while(start >= READING_FIRST_WEEK && countInWeek(member, board, start) >= goal && n < 260){ n++; start = addDays(start, -7); }
   return n;
 }
 function upsertRecord(rec){
@@ -1129,8 +1133,10 @@ function readingUncheckedHtml(missingMembers, phase, dl){
 function renderBoard(board){
   if(board !== "reading"){ renderSimpleBoard(board); return; }
   var b = BOARDS[board];
-  var ws = state.weekStart, we = addDays(ws, 6), wk = isoWeek(ws);
+  var ws = clampReadingWeek(state.weekStart), we = addDays(ws, 6), wk = isoWeek(ws);
+  state.weekStart = ws;
   var isCurrent = ws >= mondayOf(todayTW());
+  var isFirstWeek = ws <= READING_FIRST_WEEK;
   var dl = readingDeadlines(ws), phase = readingPhase(ws);
   var perMember = state.members.map(function(m, idx){
     var st = readingWeekStats(m, ws);
@@ -1160,7 +1166,7 @@ function renderBoard(board){
     '<div class="dash-head"><button class="home-btn" data-action="home">← 回首頁</button>' +
     "<h2>" + b.emoji + " " + esc(b.displayName) + "</h2>" +
     "</div>" +
-    '<div class="week-nav"><button data-action="week-prev" aria-label="上一週">←</button>' +
+    '<div class="week-nav"><button data-action="week-prev" aria-label="上一週"' + (isFirstWeek ? " disabled" : "") + '>←</button>' +
     "<span>" + wk.year + " 第 " + wk.week + " 週｜" + md(ws) + " - " + md(we) + "</span>" +
     '<button data-action="week-next" aria-label="下一週"' + (isCurrent ? " disabled" : "") + ">→</button></div>" +
     '<div class="dash-stats"><div><div class="big-line"><span class="big-num">' + total + '</span>' +
@@ -1213,7 +1219,7 @@ function renderLateInfo(){
     return b.consecutiveMissing - a.consecutiveMissing || compareMemberNames(a.name, b.name);
   });
   var startText = data.startWeek
-    ? "起算週：" + data.startWeek.slice(0,4) + " 年第 " + isoWeek(data.startWeek).week + " 週（" + md(data.startWeek) + " - " + md(addDays(data.startWeek, 6)) + "，看板最早閱讀紀錄所在週）"
+    ? "起算週：" + data.startWeek.slice(0,4) + " 年第 " + isoWeek(data.startWeek).week + " 週（" + md(data.startWeek) + " - " + md(addDays(data.startWeek, 6)) + "，閱讀看板起算週）"
     : "尚無閱讀紀錄，暫無起算週";
   var settledText = data.total
     ? "已完成最終結算 " + data.total + " 週（最近結算週 " + md(data.weeks[data.weeks.length - 1]) + " - " + md(addDays(data.weeks[data.weeks.length - 1], 6)) + "）"
@@ -2081,7 +2087,7 @@ document.addEventListener("click", function(e){
   else if(action === "close-album"){ state.expandedAlbum = null; render(true); }
   else if(action === "open-board"){
     state.board = el.getAttribute("data-board"); state.view = "board"; state.expandedBook = null;
-    state.weekStart = mondayOf(todayTW()); state.filter = "all";
+    state.weekStart = clampReadingWeek(mondayOf(todayTW())); state.filter = "all";
     render();
   }
   else if(action === "open-late-info"){ state.view = "late-info"; state.board = "reading"; render(); }
@@ -2095,7 +2101,10 @@ document.addEventListener("click", function(e){
     var arec = findRecord(el.getAttribute("data-id"));
     if(arec) openLightbox(arec, 0, true);
   }
-  else if(action === "week-prev"){ state.weekStart = addDays(state.weekStart, -7); state.expandedAlbum = null; render(true); }
+  else if(action === "week-prev"){
+    var prev = addDays(state.weekStart, -7);
+    if(prev >= READING_FIRST_WEEK){ state.weekStart = prev; state.expandedAlbum = null; render(true); }
+  }
   else if(action === "week-next"){
     var next = addDays(state.weekStart, 7);
     if(next <= mondayOf(todayTW())){ state.weekStart = next; state.expandedAlbum = null; render(true); }
@@ -2170,7 +2179,7 @@ document.addEventListener("keydown", function(e){
   if(e.key === "Escape") closeModal();
 });
 
-state.weekStart = mondayOf(todayTW());
+state.weekStart = clampReadingWeek(mondayOf(todayTW()));
 loadCache();
 render();
 bootstrap();
