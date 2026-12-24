@@ -51,7 +51,7 @@ h3{font-size:18px;margin:0 0 6px;font-weight:900}
 .btn.beige{background:var(--beige);color:#6b4a2a;border-color:var(--beige)}
 .btn.danger{background:#fde8e8;border-color:#fde8e8;color:#a33}
 .btn.small{padding:6px 14px;font-size:14px}
-.edit-actions{display:flex;gap:10px;margin-top:12px}.edit-actions .btn{flex:1 1 0;min-height:48px;padding:12px 10px;font-size:16px;border-radius:14px}.edit-actions .btn.edit{background:#e3f0e6;border-color:#bcd8c2;color:#175c3a}.edit-actions .btn.danger{background:#fde8e8;border-color:#f3c2c2;color:#a33}
+.edit-actions{display:flex;gap:8px;margin-top:12px}.edit-actions .btn{flex:1 1 0;min-width:0;min-height:48px;padding:12px 6px;font-size:15px;border-radius:14px;white-space:nowrap}.edit-actions .btn.edit{background:#e3f0e6;border-color:#bcd8c2;color:#175c3a}.edit-actions .btn.danger{background:#fde8e8;border-color:#f3c2c2;color:#a33}.edit-actions .btn.close{background:#fff;border-color:#cfd8cf;color:#3d5546}
 .btn.block{width:100%}
 .tabs{display:flex;gap:8px;margin:16px 0 4px}
 .tabs button{flex:1;background:#fff;border:1px solid var(--line);border-radius:999px;padding:10px 4px;font-weight:900;color:var(--muted)}
@@ -960,7 +960,7 @@ function weeklyReportText(board){
     "🕐 補交 " + lists.makeup.length + " 位：" + (lists.makeup.join("、") || "尚無"),
     "💪 " + missingLabel + " " + lists.missing.length + " 位：" + (lists.missing.join("、") || "全員完成，太棒了！")].join("\n");
 }
-function recordItemHtml(board, r){
+function recordItemHtml(board, r, closeAction){
   var timingChip = "";
   if(board === "reading"){
     var t = readingTiming(r, mondayOf(r.date));
@@ -975,7 +975,8 @@ function recordItemHtml(board, r){
     (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
     thumbsHtml(r) +
     '<div class="edit-actions"><button class="btn edit" data-action="edit-record" data-id="' + esc(r.id) + '">✏️ 編輯打卡</button>' +
-    '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">🗑️ 刪除打卡</button></div>' +
+    '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">🗑️ 刪除打卡</button>' +
+    (closeAction ? '<button class="btn close" data-action="' + closeAction + '">✕ 關閉</button>' : "") + "</div>" +
     ((board === "reading" || board === "math") ? "" : commentHtml(r)) + "</div>";
 }
 function overviewReportText(board){
@@ -985,7 +986,7 @@ function overviewReportText(board){
   return [b.emoji + " " + b.displayName + "戰報", "共打卡 " + recs.length + " " + b.unit + "，參與 " + people.length + " 人",
     people.length ? people.map(function(m){ return m + "：" + counts[m] + " " + b.unit; }).join("、") : "尚無打卡"].join("\n");
 }
-function detailRecordHtml(board, r){
+function detailRecordHtml(board, r, closeAction){
   var b = BOARDS[board];
   return '<div class="detail-card" id="record-' + esc(r.id) + '">' +
     '<div class="uploader">上傳者：' + esc(r.member || "") + "</div>" +
@@ -994,7 +995,8 @@ function detailRecordHtml(board, r){
     (stripPhotoKeys(r.note) ? "<div>" + (board.indexOf("Finished") > 0 ? "<strong>心得：</strong>" : "") + esc(stripPhotoKeys(r.note)) + "</div>" : "") +
     thumbsHtml(r) + (board === "math" ? "" : commentHtml(r)) +
     '<div class="edit-actions"><button class="btn edit" data-action="edit-record" data-id="' + esc(r.id) + '">✏️ 編輯打卡</button>' +
-    '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">🗑️ 刪除打卡</button></div></div>';
+    '<button class="btn danger" data-action="delete-record" data-id="' + esc(r.id) + '">🗑️ 刪除打卡</button>' +
+    (closeAction ? '<button class="btn close" data-action="' + closeAction + '">✕ 關閉</button>' : "") + "</div></div>";
 }
 function bookshelfHtml(board, recs){
   var isMath = board === "math";
@@ -1015,7 +1017,7 @@ function bookshelfHtml(board, recs){
   }
   var open = recs.filter(function(r){ return String(r.id) === String(state.expandedBook); })[0];
   return '<div class="bookshelf">' + rows + "</div>" +
-    (open ? '<div class="detail-head-row"><div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + '</div><button class="close-detail-btn" data-action="close-book">✕ 關閉</button></div>' + detailRecordHtml(board, open) : '<p class="muted small" style="text-align:center;font-weight:800">' + (isMath ? "點一筆練習，看照片與明細" : "點一本書，看照片與明細") + "</p>");
+    (open ? '<div class="detail-head-row"><div class="detail-title">' + (isMath ? "🔢 " : "📖 ") + esc(open.title || "明細") + "</div></div>" + detailRecordHtml(board, open, "close-book") : '<p class="muted small" style="text-align:center;font-weight:800">' + (isMath ? "點一筆練習，看照片與明細" : "點一本書，看照片與明細") + "</p>");
 }
 function renderSimpleBoard(board){
   var b = BOARDS[board], recs = boardRecords(board), counts = {};
@@ -1084,8 +1086,8 @@ function readingShelfHtml(ws, doneMembers, phase){
   return head + '<div style="--board-bg:#e8f1e3;--board-accent:#2e7d5b;--board-chip:#d9ecd2;--board-ink:#173d2a">' +
     '<div class="bookshelf">' + rows + "</div></div>" +
     (open ? '<div class="detail-head-row"><div class="detail-title">📖 ' + esc(open.member || "") + "・" + esc(open.title || "閱讀紀錄") +
-      (openMember ? ' <span class="muted small">🔥 連勝 ' + openMember.streak + " 週・本週 " + openMember.count + " 篇</span>" : "") + '</div><button class="close-detail-btn" data-action="close-album">✕ 關閉</button></div>' +
-      '<div class="card">' + recordItemHtml("reading", open) +
+      (openMember ? ' <span class="muted small">🔥 連勝 ' + openMember.streak + " 週・本週 " + openMember.count + " 篇</span>" : "") + "</div></div>" +
+      '<div class="card">' + recordItemHtml("reading", open, "close-album") +
       (phase === "final"
         ? '<p class="muted small" style="text-align:center;font-weight:800">🔒 本週已關閉</p>'
         : '<p><button class="btn primary block" data-action="add-record" data-board="reading" data-member="' + esc(open.member || "") + '">＋ 再新增打卡</button></p>') +
