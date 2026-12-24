@@ -175,8 +175,10 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .book-cover-btn,.book-info{display:block;width:100%;background:none;border:none;padding:0;text-align:center;color:inherit}
 .book-cover .photo-count{position:absolute;right:6px;bottom:6px;background:rgba(23,61,42,.85);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900}
 .unchecked-box{background:#fff8f8;border:2px solid #e05252;border-radius:22px;box-shadow:var(--shadow);padding:10px 14px;margin:12px 0}
-/* 儀表板準時／補交亮燈：符合的書亮起、其他淡化（紀錄不消失）；待加油捲到未打卡區 */
+/* 儀表板準時／補交亮燈：符合的書亮起、其他淡化（紀錄不消失），並捲到該類第一筆；
+   待加油捲到未打卡區。scroll-margin 預留 sticky 儀表板高度，避免被擋住 */
 .reading-section{scroll-margin-top:290px}
+#reading-shelf .book{scroll-margin-top:300px}
 .book{transition:opacity .25s ease,filter .25s ease}
 .book.dimmed{opacity:.30;filter:grayscale(.55)}
 .book.highlight-ontime .book-cover{outline:4px solid #2e9e5b;outline-offset:2px;box-shadow:0 0 0 5px rgba(46,158,91,.25),0 0 20px rgba(46,158,91,.75)}
@@ -1130,8 +1132,8 @@ function readingShelfHtml(ws, doneMembers, phase){
       ? '<button class="add-btn" disabled>🔒 本週已關閉</button>'
       : '<button class="add-btn" data-action="add-record" data-board="reading">＋ 新增打卡</button>') +
     "</div>" +
-    '<p class="reading-section-hint">' + (highlight === "ontime" ? "💡 準時的篇數已亮燈，其他淡化・再點一次「準時」取消"
-      : highlight === "makeup" ? "💡 補交的篇數已亮燈，其他淡化・再點一次「補交」取消"
+    '<p class="reading-section-hint">' + (highlight === "ontime" ? "💡 準時的篇數已亮綠燈，其他淡化・再點一次「準時」取消"
+      : highlight === "makeup" ? "💡 補交的篇數已亮黃燈，其他淡化・再點一次「補交」取消"
       : "用上方 ← → 切換週次・點篇名或封面照片直接放大，可編輯／刪除／再新增打卡") + "</p>";
   if(!recs.length)
     return head + '<div class="bookshelf"><div class="empty">本週還沒有人打卡，讀完第一篇就放上書架 📖</div><div class="shelf-plank"></div></div></div>';
@@ -1150,7 +1152,7 @@ function readingShelfHtml(ws, doneMembers, phase){
       var coverBtn = '<button class="book-cover-btn" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片"><span class="book-cover">' + cover + "</span></button>";
       var bookCls = highlight ? (t === highlight ? " highlight-" + highlight : " dimmed") : "";
       var badge = (highlight && t === highlight) ? '<span class="light-badge">💡 ' + timing + "</span>" : "";
-      return '<div class="book' + bookCls + '" id="record-' + esc(r.id) + '">' + coverBtn.replace('<span class="book-cover">', '<span class="book-cover">' + badge) +
+      return '<div class="book' + bookCls + '" id="record-' + esc(r.id) + '" data-timing="' + t + '">' + coverBtn.replace('<span class="book-cover">', '<span class="book-cover">' + badge) +
         '<button class="book-info" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片">' +
         '<span class="book-title">' + esc(displayTitle(r, "閱讀紀錄")) + "</span>" +
         '<span class="book-meta">' + esc(r.member || "") + "・" + (Number(r.count) || 0) + " 篇・" + timing + "</span>" +
@@ -2238,10 +2240,24 @@ document.addEventListener("click", function(e){
     state.filter = (state.filter === f ? "all" : f);
     render(true);
     if(state.filter !== "all"){
-      var targetId = state.filter === "missing" ? "reading-unchecked" : "reading-shelf";
+      var sel = state.filter;
       requestAnimationFrame(function(){
-        var target = document.getElementById(targetId);
-        if(target) target.scrollIntoView({behavior: "smooth", block: "start"});
+        if(sel === "missing"){
+          var unchecked = document.getElementById("reading-unchecked");
+          if(unchecked) unchecked.scrollIntoView({behavior: "smooth", block: "start"});
+          return;
+        }
+        /* 準時／補交：捲到書架上該類第一筆亮燈紀錄（準時區／補交區），
+           偏移 sticky 儀表板高度，避免被儀表板擋住 */
+        var first = document.querySelector("#reading-shelf .book.highlight-" + sel);
+        if(!first){
+          toast(sel === "ontime" ? "本週尚無準時紀錄" : "本週尚無補交紀錄");
+          return;
+        }
+        var dash = document.querySelector(".dash.compact");
+        var offset = (dash ? dash.getBoundingClientRect().height : 280) + 18;
+        var y = first.getBoundingClientRect().top + window.pageYOffset - offset;
+        window.scrollTo({top: Math.max(0, y), behavior: "smooth"});
       });
     }
   }
