@@ -237,17 +237,27 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .photo-edit figure{margin:0;text-align:center}
 .photo-edit img{width:84px;height:84px;object-fit:cover;border-radius:14px;display:block}
 .photo-edit button{margin-top:4px}
-/* 放大檢視：照片大小比照現行數學打卡點開的尺寸（最高約 74dvh、四周留邊距），
-   不過度滿版；底部按鍵列固定預留高度，照片不會擋住或擠出按鍵，所有看板一致 */
-.lightbox{position:fixed;inset:0;height:100dvh;background:rgba(0,0,0,.92);z-index:80;display:flex;flex-direction:column;align-items:stretch;padding:0}
-.lb-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;padding:16px 16px 4px;box-sizing:border-box}
-.lightbox img{width:auto;height:auto;max-width:100%;max-height:74dvh;object-fit:contain;border-radius:12px;display:block;user-select:none;-webkit-user-drag:none;will-change:transform}
-.lb-bars{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(0,0,0,.92)}
-.lightbox .bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;font-weight:800;max-width:100%}
-.lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:8px 12px;font-weight:900;font-size:14px;white-space:nowrap}
+/* 放大檢視（所有看板一致）：恢復前一版排法——照片與按鈕整組垂直置中，
+   按鈕緊接在照片下方，不再固定貼在螢幕最底部（太下面不好按）。
+   按鈕兩行：第一行編輯／刪除／關閉，第二行中間再新增打卡。
+   照片最高約 74dvh，同時預留按鈕列高度，小螢幕也不會擠出按鈕。 */
+.lightbox{position:fixed;inset:0;height:100dvh;background:rgba(0,0,0,.92);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.lb-stage{flex:0 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.lightbox img{width:auto;height:auto;max-width:100%;max-height:min(74dvh,calc(100dvh - 224px));object-fit:contain;border-radius:12px;display:block;user-select:none;-webkit-user-drag:none;will-change:transform}
+.lb-bars{flex:0 0 auto;width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px}
+.lightbox .bar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;font-weight:800;max-width:100%}
+.lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:9px 14px;font-weight:900;font-size:15px;white-space:nowrap}
+.lightbox .bar.lb-actions{flex-wrap:nowrap;width:100%;max-width:520px}
+.lightbox .bar.lb-actions button{flex:1 1 0;min-width:0;padding:9px 6px}
+.lightbox .bar.lb-add-row{justify-content:center;width:100%}
+.lightbox .bar.lb-add-row button{min-width:168px}
 .lightbox .bar button.lb-add{background:var(--yellow)}
 .lightbox .bar button.lb-del{background:#fde8e8;color:#a33}
 .lightbox .bar button:disabled{opacity:.45}
+@media(max-width:430px){
+  .lightbox .bar button{font-size:14px;padding:9px 10px}
+  .lightbox .bar.lb-actions button{padding:9px 4px}
+}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;background:var(--deep);color:#fff;border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 audio{width:100%;margin-top:8px}
 .audio-play{margin-top:6px;font-size:14px;padding:6px 18px}
@@ -1920,20 +1930,22 @@ function openLightbox(rec, idx, showActions){
     var nav = photos.length > 1
       ? '<button id="lb-prev">‹ 上一張</button><span>' + (i + 1) + " / " + photos.length + '</span><button id="lb-next">下一張 ›</button>'
       : (photos.length === 1 ? "<span>1 / 1</span>" : "");
-    /* 編輯／刪除／再新增／關閉整合在放大檢視，明細區不再重複放按鈕 */
+    /* 編輯／刪除／再新增／關閉整合在放大檢視，明細區不再重複放按鈕。
+       排列（所有看板一致）：第一行編輯／刪除／關閉，第二行中間再新增打卡。 */
     var readingClosed = rec.board === "reading" && readingPhase(mondayOf(rec.date)) === "final";
-    var actions =
+    var actionsTop =
       '<button data-action="edit-record" data-id="' + esc(rec.id) + '">✏️ 編輯打卡</button>' +
       '<button class="lb-del" data-action="delete-record" data-id="' + esc(rec.id) + '">🗑️ 刪除打卡</button>' +
-      (readingClosed
-        ? '<button disabled>🔒 本週已關閉</button>'
-        : '<button class="lb-add" data-action="add-record" data-board="' + esc(rec.board) + '" data-member="' + esc(rec.member || "") + '">＋ 再新增打卡</button>') +
       '<button id="lb-close">關閉 ✕</button>';
+    var addAction = readingClosed
+      ? '<button disabled>🔒 本週已關閉</button>'
+      : '<button class="lb-add" data-action="add-record" data-board="' + esc(rec.board) + '" data-member="' + esc(rec.member || "") + '">＋ 再新增打卡</button>';
     document.getElementById("overlay").innerHTML =
       '<div class="lightbox"><div class="lb-stage" id="lb-stage">' + main + "</div>" +
       '<div class="lb-bars">' +
       (nav ? '<div class="bar">' + nav + "</div>" : "") +
-      '<div class="bar">' + actions + "</div></div></div>";
+      '<div class="bar lb-actions">' + actionsTop + "</div>" +
+      '<div class="bar lb-add-row">' + addAction + "</div></div></div>";
     document.getElementById("lb-close").addEventListener("click", closeModal);
     if(photos.length){
       var cur = i, el = document.getElementById("lb-img");
