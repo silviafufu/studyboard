@@ -496,6 +496,11 @@ function isoWeek(dateStr){
   return {year: isoYear, week: week};
 }
 function md(dateStr){ var p = String(dateStr).slice(0,10).split("-"); return (+p[1]) + "/" + (+p[2]); }
+/* 主題／篇名選填：無篇名時書架顯示替代文字，不留空白 */
+function displayTitle(r, fallback){
+  var t = String((r && r.title) || "").trim();
+  return t || fallback || "未命名";
+}
 function fmtDateTime(v){
   if(!v) return "";
   var d = new Date(v);
@@ -1028,7 +1033,7 @@ function bookshelfHtml(board, recs){
       return '<div class="book" id="record-' + esc(r.id) + '">' +
         '<button class="book-cover-btn" data-action="book-photo" data-id="' + esc(r.id) + '" aria-label="放大照片"><span class="book-cover">' + cover + "</span></button>" +
         '<button class="book-info" data-action="book-photo" data-id="' + esc(r.id) + '" aria-label="放大照片">' +
-        '<span class="book-title">' + esc(r.title || "未命名") + "</span>" +
+        '<span class="book-title">' + esc(displayTitle(r, "未命名")) + "</span>" +
         '<span class="book-meta">' + esc(r.member || "") + "・" + esc(fmtDateTime(r.createdAt || r.date)) + "</span></button></div>";
     }).join("") + '</div><div class="shelf-plank"></div>';
   }
@@ -1092,7 +1097,7 @@ function readingShelfHtml(ws, doneMembers, phase){
       var coverBtn = '<button class="book-cover-btn" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片"><span class="book-cover">' + cover + "</span></button>";
       return '<div class="book" id="record-' + esc(r.id) + '">' + coverBtn +
         '<button class="book-info" data-action="photo" data-id="' + esc(r.id) + '" data-idx="0" aria-label="放大照片">' +
-        '<span class="book-title">' + esc(r.title || "閱讀紀錄") + "</span>" +
+        '<span class="book-title">' + esc(displayTitle(r, "閱讀紀錄")) + "</span>" +
         '<span class="book-meta">' + esc(r.member || "") + "・" + (Number(r.count) || 0) + " 篇・" + timing + "</span>" +
         '<span class="book-meta">' + esc(fmtDateTime(r.createdAt || r.date)) + "</span></button></div>";
     }).join("") + '</div><div class="shelf-plank"></div>';
@@ -1550,16 +1555,16 @@ function openRecordForm(board, presetMember, rec){
         : "🔒 本週已關閉（補交截止 " + md(dl.makeup) + " 23:59），不能再打卡。") + "</p>";
   }
   if(board === "reading"){
-    fields += '<label>篇名 <span class="hint">（算 1 篇時必填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀了哪一篇？"></label>' +
+    fields += '<label>篇名 <span class="hint">（選填）</span><input type="text" id="f-title" value="' + esc(isEdit && rec.title !== "閱讀紀錄" ? rec.title : "") + '" placeholder="讀了哪一篇？（可不填）"></label>' +
       '<label>一句心得 <span class="hint">（選填）</span><input type="text" id="f-note" value="' + esc(isEdit ? stripPhotoKeys(rec.note) : "") + '" placeholder="用一句話說說感想"></label>' +
       '<label>這筆算幾篇？<input type="number" id="f-count" min="1" step="1" value="' + esc(isEdit ? (Number(rec.count) || 1) : 1) + '"></label>' +
       '<p class="muted small">算多篇時，照片張數必須和篇數一樣多喔。</p>';
   } else if(board === "composition"){
-    fields += '<label>作文題目<input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="這次寫什麼題目？"></label>';
+    fields += '<label>作文題目 <span class="hint">（選填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="這次寫什麼題目？（可不填）"></label>';
   } else if(board === "math"){
-    fields += '<label>練習簡述<input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="例如：分數加減、應用題 5 題"></label>';
+    fields += '<label>練習簡述 <span class="hint">（選填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="例如：分數加減、應用題 5 題（可不填）"></label>';
   } else {
-    fields += '<label>書名／冊本名<input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀完或寫完的是哪一本？"></label>' +
+    fields += '<label>書名／冊本名 <span class="hint">（選填）</span><input type="text" id="f-title" value="' + esc(isEdit ? rec.title : "") + '" placeholder="讀完或寫完的是哪一本？（可不填）"></label>' +
       '<label>心得<textarea id="f-note" placeholder="這本書好看嗎？學到了什麼？">' + esc(isEdit ? rec.note : "") + "</textarea></label>";
   }
 
@@ -1669,9 +1674,10 @@ function openRecordForm(board, presetMember, rec){
     if(board === "reading"){
       count = parseInt(document.getElementById("f-count").value, 10);
       if(!count || count < 1){ toast("篇數至少是 1 篇喔"); return; }
-      if(count === 1 && !title){ toast("算 1 篇時，請填寫篇名"); return; }
     }
-    if(board !== "reading" && !title){ toast("請填寫題目／簡述／書名"); return; }
+    /* 主題／篇名選填：空白可送出。閱讀後端仍要求篇名非空，
+       前台以「閱讀紀錄」代送，書架即顯示該替代文字，編輯時欄位留空。 */
+    var sendTitle = title || (board === "reading" ? "閱讀紀錄" : "");
 
     if(board === "reading" && !isEdit && readingPhase(viewWeek) === "final"){
       toast("🔒 本週已關閉，不能再打卡"); return;
@@ -1734,7 +1740,7 @@ function openRecordForm(board, presetMember, rec){
 
     function continueSubmit(){
     if(!isEdit){
-      var dupTitle = state.records.some(function(r){
+      var dupTitle = !!title && state.records.some(function(r){
         return r.board === board && r.member === member &&
           String(r.title || "").trim() === title &&
           (board !== "reading" || mondayOf(r.date) === viewWeek);
@@ -1769,12 +1775,12 @@ function openRecordForm(board, presetMember, rec){
         if(it.dhash) newKeys.push("dhash:" + it.dhash);
       });
       if(!isEdit){
-        return api("addRecord", {board: board, member: member, date: date, title: title,
+        return api("addRecord", {board: board, member: member, date: date, title: sendTitle,
           note: noteWithPhotoKeys(note, newKeys), count: count, photos: photos});
       }
       var keptKeys = (willReplace && replaceAll) ? [] : parsePhotoKeys(rec.note);
       return api("updateRecord", {
-        id: rec.id, member: member, date: date, title: title,
+        id: rec.id, member: member, date: date, title: sendTitle,
         note: noteWithPhotoKeys(note, keptKeys.concat(newKeys)), count: count,
         photos: willReplace ? photos : [], replacePhotos: !!willReplace
       });
