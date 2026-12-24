@@ -237,10 +237,14 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .photo-edit figure{margin:0;text-align:center}
 .photo-edit img{width:84px;height:84px;object-fit:cover;border-radius:14px;display:block}
 .photo-edit button{margin-top:4px}
-.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
-.lightbox img{max-width:100%;max-height:74vh;border-radius:12px}
-.lightbox .bar{display:flex;gap:8px;margin-top:12px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;font-weight:800;max-width:100%}
-.lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:9px 14px;font-weight:900;font-size:15px;white-space:nowrap}
+/* 放大檢視：照片盡量滿版（用滿按鍵列以外的全部空間），
+   底部按鍵列固定預留高度，照片不會擋住或擠出按鍵 */
+.lightbox{position:fixed;inset:0;height:100dvh;background:rgba(0,0,0,.95);z-index:80;display:flex;flex-direction:column;align-items:stretch;padding:0}
+.lb-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.lightbox img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;will-change:transform}
+.lb-bars{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:6px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(0,0,0,.95)}
+.lightbox .bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;font-weight:800;max-width:100%}
+.lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:8px 12px;font-weight:900;font-size:14px;white-space:nowrap}
 .lightbox .bar button.lb-add{background:var(--yellow)}
 .lightbox .bar button.lb-del{background:#fde8e8;color:#a33}
 .lightbox .bar button:disabled{opacity:.45}
@@ -1923,9 +1927,10 @@ function openLightbox(rec, idx, showActions){
         : '<button class="lb-add" data-action="add-record" data-board="' + esc(rec.board) + '" data-member="' + esc(rec.member || "") + '">＋ 再新增打卡</button>') +
       '<button id="lb-close">關閉 ✕</button>';
     document.getElementById("overlay").innerHTML =
-      '<div class="lightbox">' + main +
+      '<div class="lightbox"><div class="lb-stage" id="lb-stage">' + main + "</div>" +
+      '<div class="lb-bars">' +
       (nav ? '<div class="bar">' + nav + "</div>" : "") +
-      '<div class="bar">' + actions + "</div></div>";
+      '<div class="bar">' + actions + "</div></div></div>";
     document.getElementById("lb-close").addEventListener("click", closeModal);
     if(photos.length){
       var cur = i, el = document.getElementById("lb-img");
@@ -1949,6 +1954,67 @@ function openLightbox(rec, idx, showActions){
     if(photos.length > 1){
       document.getElementById("lb-prev").addEventListener("click", function(){ i = (i - 1 + photos.length) % photos.length; draw(); });
       document.getElementById("lb-next").addEventListener("click", function(){ i = (i + 1) % photos.length; draw(); });
+    }
+    /* 捏合縮放／放大後拖移／未放大左右滑切換／雙擊縮放（只作用在照片區，按鍵列不受影響） */
+    if(photos.length){
+      var stage = document.getElementById("lb-stage"), img = document.getElementById("lb-img");
+      var zoom = {s: 1, x: 0, y: 0}, pointers = {}, pinchDist = 0, lastX = 0, lastY = 0, startX = 0, startY = 0;
+      function applyZoom(){ img.style.transform = "translate(" + zoom.x + "px," + zoom.y + "px) scale(" + zoom.s + ")"; }
+      function clampZoom(){
+        zoom.s = Math.min(4, Math.max(1, zoom.s));
+        if(zoom.s === 1){ zoom.x = 0; zoom.y = 0; }
+        var mx = stage.clientWidth * (zoom.s - 1) / 2, my = stage.clientHeight * (zoom.s - 1) / 2;
+        zoom.x = Math.min(mx, Math.max(-mx, zoom.x));
+        zoom.y = Math.min(my, Math.max(-my, zoom.y));
+      }
+      stage.addEventListener("pointerdown", function(e){
+        pointers[e.pointerId] = {x: e.clientX, y: e.clientY};
+        lastX = startX = e.clientX; lastY = startY = e.clientY;
+        var pts = Object.keys(pointers);
+        if(pts.length === 2){
+          var a = pointers[pts[0]], b = pointers[pts[1]];
+          pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        }
+        try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+      });
+      stage.addEventListener("pointermove", function(e){
+        if(!pointers[e.pointerId]) return;
+        pointers[e.pointerId] = {x: e.clientX, y: e.clientY};
+        var pts = Object.keys(pointers);
+        if(pts.length === 2){
+          var a = pointers[pts[0]], b = pointers[pts[1]];
+          var d = Math.hypot(a.x - b.x, a.y - b.y);
+          if(pinchDist > 0){ zoom.s *= d / pinchDist; clampZoom(); applyZoom(); }
+          pinchDist = d;
+        } else if(pts.length === 1 && zoom.s > 1){
+          zoom.x += e.clientX - lastX; zoom.y += e.clientY - lastY;
+          clampZoom(); applyZoom();
+        }
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      function endPointer(e){
+        var wasSingle = Object.keys(pointers).length === 1 && pointers[e.pointerId];
+        delete pointers[e.pointerId];
+        if(Object.keys(pointers).length < 2) pinchDist = 0;
+        if(wasSingle && zoom.s === 1 && photos.length > 1){
+          var dx = e.clientX - startX, dy = e.clientY - startY;
+          if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5){
+            i = dx < 0 ? (i + 1) % photos.length : (i - 1 + photos.length) % photos.length;
+            draw();
+          }
+        }
+      }
+      stage.addEventListener("pointerup", endPointer);
+      stage.addEventListener("pointercancel", endPointer);
+      stage.addEventListener("dblclick", function(){
+        zoom = zoom.s > 1 ? {s: 1, x: 0, y: 0} : {s: 2.5, x: 0, y: 0};
+        clampZoom(); applyZoom();
+      });
+      stage.addEventListener("wheel", function(e){
+        e.preventDefault();
+        zoom.s *= e.deltaY < 0 ? 1.15 : 0.87;
+        clampZoom(); applyZoom();
+      }, {passive: false});
     }
   }
   draw();
