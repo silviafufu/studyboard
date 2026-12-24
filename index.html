@@ -237,12 +237,12 @@ label .hint{font-weight:400;color:var(--muted);font-size:13px}
 .photo-edit figure{margin:0;text-align:center}
 .photo-edit img{width:84px;height:84px;object-fit:cover;border-radius:14px;display:block}
 .photo-edit button{margin-top:4px}
-/* 放大檢視：照片盡量滿版（用滿按鍵列以外的全部空間），
-   底部按鍵列固定預留高度，照片不會擋住或擠出按鍵 */
-.lightbox{position:fixed;inset:0;height:100dvh;background:rgba(0,0,0,.95);z-index:80;display:flex;flex-direction:column;align-items:stretch;padding:0}
-.lb-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
-.lightbox img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;will-change:transform}
-.lb-bars{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:6px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(0,0,0,.95)}
+/* 放大檢視：照片大小比照現行數學打卡點開的尺寸（最高約 74dvh、四周留邊距），
+   不過度滿版；底部按鍵列固定預留高度，照片不會擋住或擠出按鍵，所有看板一致 */
+.lightbox{position:fixed;inset:0;height:100dvh;background:rgba(0,0,0,.92);z-index:80;display:flex;flex-direction:column;align-items:stretch;padding:0}
+.lb-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;padding:16px 16px 4px;box-sizing:border-box}
+.lightbox img{width:auto;height:auto;max-width:100%;max-height:74dvh;object-fit:contain;border-radius:12px;display:block;user-select:none;-webkit-user-drag:none;will-change:transform}
+.lb-bars{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(0,0,0,.92)}
 .lightbox .bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;font-weight:800;max-width:100%}
 .lightbox .bar button{background:#fff;color:#173d2a;border:none;border-radius:999px;padding:8px 12px;font-weight:900;font-size:14px;white-space:nowrap}
 .lightbox .bar button.lb-add{background:var(--yellow)}
