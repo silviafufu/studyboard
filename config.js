@@ -5,6 +5,7 @@
 window.STUDYBOARD_CONFIG = {
   apiUrl: "https://script.google.com/macros/s/AKfycbyPc8oBq04-aD-ZJTwZnwGMta4FxhiZDhkNIVgKiyYIOYKXZK9ZjU64RyuonB9_rzAl/exec",
   idioms: [
+    { date: "2026-12-25", title: "狐假虎威", file: "audio/idiom-2026-12-25", driveId: "" },
     { date: "2026-12-24", title: "刻舟求劍", file: "audio/idiom-2026-12-24", driveId: "" },
     { date: "2026-12-23", title: "井底之蛙", file: "audio/idiom-2026-12-23", driveId: "12pqQER9a_WWc7YF_IabFHWJg0t3Z6H7d" },
     { date: "2026-12-22", title: "揠苗助長", file: "audio/idiom-2026-12-22", driveId: "1_p6ZYRUjvkFCEcOlWJDDr4U88Hr2-vkz" },
