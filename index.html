@@ -1010,8 +1010,8 @@ function renderHome(){
         }).join("") + "</div>";
     }).join("");
 
-  /* 每月戰報只顯示在每日打卡／完本分頁底下，成語小故事分頁不顯示。 */
-  var monthlyHtml = state.tab === "resources" ? "" :
+  /* 每月戰報只顯示在每日打卡分頁底下，完本／成語小故事分頁不顯示。 */
+  var monthlyHtml = state.tab !== "daily" ? "" :
     '<div class="card pink"><span class="pill yellow">每月戰報</span>' +
     "<h2 style=\"margin-top:8px\">" + p[0] + " 年 " + (+p[1]) + " 月戰報</h2>" +
     (state.loading && !state.fromCache
