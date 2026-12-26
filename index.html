@@ -453,8 +453,8 @@ function photoId(p){
 }
 function photoThumbUrl(p){
   var id = photoId(p);
-  /* 書架封面實際顯示約 110-190px，w320 已夠 Retina 用，檔案比 w400 小約三成 */
-  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w320";
+  /* 書架封面用 w640：封面本身更清楚，點開放大時當墊底圖也不會糊成一團 */
+  if(id) return "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w640";
   return safeUrl(p && p.thumb);
 }
 function photoSizedUrl(p, size){
@@ -463,18 +463,66 @@ function photoSizedUrl(p, size){
   return safeUrl(p && p.thumb);
 }
 function photoFullUrl(p){
-  /* 放大檢視先載 w800（約為 w1600 的三分之一大小，手機螢幕已清晰），
-     之後背景補載 w1600 換上，捏合放大也清楚。 */
-  return photoSizedUrl(p, "w800");
+  /* 放大檢視直接載 w1600 高解析，不再先 w800 再換 w1600，
+     避免「先模糊、等一下才清楚」的時間差（Silvia 2026-12-26）。
+     靠封面進入畫面時背景預載（scheduleCoverPreload）讓點開時多半已載好。 */
+  return photoSizedUrl(p, "w1600");
 }
 function photoOriginalUrl(p){ return photoSizedUrl(p, "w1600"); }
-var preloadedPhotos = {};
-function preloadPhoto(url){
-  if(!url || preloadedPhotos[url]) return;
-  preloadedPhotos[url] = true;
+/* 高解析預載：背景預載最多同時 2 張排隊，避免塞爆網路拖慢封面；
+   手指按下／滑鼠停留／放大檢視鄰近照片用 urgent 直接插隊載。 */
+var preloadedPhotos = {}, preloadQueue = [], preloadActive = 0;
+function startPreload(url){
+  preloadActive++;
   var im = new Image();
   im.referrerPolicy = "no-referrer";
+  try{ im.fetchPriority = "high"; }catch(e){}
+  im.onload = im.onerror = function(){
+    preloadActive--;
+    while(preloadActive < 2 && preloadQueue.length) startPreload(preloadQueue.shift());
+  };
   im.src = url;
+}
+function preloadPhoto(url, urgent){
+  if(!url || preloadedPhotos[url]) return;
+  preloadedPhotos[url] = true;
+  if(urgent || preloadActive < 2) startPreload(url);
+  else preloadQueue.push(url);
+}
+/* 預載某筆紀錄目前這張＋前後鄰近照片的高解析版 */
+function preloadRecordPhotos(rec, idx, urgent){
+  if(!rec || !rec.photos || !rec.photos.length) return;
+  var n = rec.photos.length;
+  idx = Math.min(Math.max(idx || 0, 0), n - 1);
+  preloadPhoto(photoFullUrl(rec.photos[idx]), urgent);
+  if(n > 1){
+    preloadPhoto(photoFullUrl(rec.photos[(idx + 1) % n]), urgent);
+    preloadPhoto(photoFullUrl(rec.photos[(idx - 1 + n) % n]), urgent);
+  }
+}
+/* 書架封面進入畫面（或快進入）就背景預載高解析，點開時直接清楚、不用等。
+   每次 render 後重新觀察；已預載過的照片不會重複載。 */
+var coverObserver = null;
+function scheduleCoverPreload(){
+  if(coverObserver){ coverObserver.disconnect(); coverObserver = null; }
+  var els = document.querySelectorAll('.book-cover-btn[data-id], img[data-action="photo"]');
+  if(!els.length) return;
+  function queueEl(el){
+    var rec = findRecord(el.getAttribute("data-id"));
+    preloadRecordPhotos(rec, Number(el.getAttribute("data-idx")) || 0, false);
+  }
+  if(!("IntersectionObserver" in window)){
+    Array.prototype.slice.call(els, 0, 9).forEach(queueEl);
+    return;
+  }
+  coverObserver = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if(!en.isIntersecting) return;
+      coverObserver.unobserve(en.target);
+      queueEl(en.target);
+    });
+  }, {rootMargin: "300px 0px"});
+  els.forEach(function(el){ coverObserver.observe(el); });
 }
 function photoFallbackUrl(p){
   var id = photoId(p);
@@ -2059,8 +2107,9 @@ function openLightbox(rec, idx, showActions){
   if(!photos.length && !showActions) return;
   var i = photos.length ? Math.min(Math.max(idx || 0, 0), photos.length - 1) : 0;
   function draw(){
-    /* 漸進載入：先顯示書架已快取的 w320 縮圖（幾乎即時），
-       w800 載好換上（手機已清晰），w1600 背景補載後再換（捏合放大清楚）。 */
+    /* 直接載 w1600 高解析：封面進入畫面時已背景預載，點開多半直接清楚；
+       萬一還沒載完，先用已快取的 w640 封面墊底，高解析一到立刻換上，
+       不再經過 w800 中間層造成先模糊後清楚的時間差。 */
     var main = photos.length
       ? imgTag(photoThumbUrl(photos[i]), photoFallbackUrl(photos[i]),
           'alt="打卡照片放大" id="lb-img" fetchpriority="high" decoding="async"')
@@ -2087,21 +2136,16 @@ function openLightbox(rec, idx, showActions){
     document.getElementById("lb-close").addEventListener("click", closeModal);
     if(photos.length){
       var cur = i, el = document.getElementById("lb-img");
-      var mid = new Image(); mid.referrerPolicy = "no-referrer";
-      mid.onload = function(){
-        if(cur !== i || !document.body.contains(el)) return;
-        el.src = mid.src;
-        var big = new Image(); big.referrerPolicy = "no-referrer";
-        big.onload = function(){
-          if(cur === i && document.body.contains(el)) el.src = big.src;
-        };
-        big.src = photoOriginalUrl(photos[cur]);
+      var big = new Image(); big.referrerPolicy = "no-referrer";
+      try{ big.fetchPriority = "high"; }catch(e){}
+      big.onload = function(){
+        if(cur === i && document.body.contains(el)) el.src = big.src;
       };
-      mid.src = photoFullUrl(photos[cur]);
-      /* 預載上一張/下一張，切換時不用再等 */
+      big.src = photoFullUrl(photos[cur]);
+      /* 預載上一張/下一張高解析，切換時直接清楚、不用再等 */
       if(photos.length > 1){
-        preloadPhoto(photoFullUrl(photos[(i + 1) % photos.length]));
-        preloadPhoto(photoFullUrl(photos[(i - 1 + photos.length) % photos.length]));
+        preloadPhoto(photoFullUrl(photos[(i + 1) % photos.length]), true);
+        preloadPhoto(photoFullUrl(photos[(i - 1 + photos.length) % photos.length]), true);
       }
     }
     if(photos.length > 1){
@@ -2179,17 +2223,17 @@ function render(keepScroll){
   else if(state.view === "board") renderBoard(state.board);
   else renderHome();
   if(!keepScroll) window.scrollTo(0, 0);
+  scheduleCoverPreload();
 }
 
-/* 手指按下去就先預載放大圖，點開時已載好大半 */
-document.addEventListener("pointerdown", function(e){
+/* 手指按下去／滑鼠停留就插隊預載高解析（含鄰近照片），點開時直接清楚 */
+function urgentPreloadFromEvent(e){
   var el = e.target.closest ? e.target.closest('[data-action="photo"],[data-action="book-photo"]') : null;
   if(!el) return;
-  var rec = findRecord(el.getAttribute("data-id"));
-  if(!rec || !rec.photos || !rec.photos.length) return;
-  var idx = Number(el.getAttribute("data-idx")) || 0;
-  if(rec.photos[idx]) preloadPhoto(photoFullUrl(rec.photos[idx]));
-}, {passive: true});
+  preloadRecordPhotos(findRecord(el.getAttribute("data-id")), Number(el.getAttribute("data-idx")) || 0, true);
+}
+document.addEventListener("pointerdown", urgentPreloadFromEvent, {passive: true});
+document.addEventListener("pointerover", urgentPreloadFromEvent, {passive: true});
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-action]");
   if(!el) return;
